@@ -123,6 +123,20 @@ pub const FEATURE_CRATES: &[&str] = &["sf-editor", "sf-files", "sf-terminal"];
 /// 上位の crate に依存してはいけない契約 crate。
 pub const CONTRACT_CRATES: &[&str] = &["sf-extension-api", "sf-protocol"];
 
+/// 契約 crate が依存してはいけない上位の package。
+pub const CONTRACT_FORBIDDEN_DEPENDENCIES: &[&str] = &[
+    "sf-app",
+    "sf-client",
+    "sf-editor",
+    "sf-files",
+    "sf-host",
+    "sf-mcp",
+    "sf-terminal",
+    "sf-ui-kit",
+    "sf-workspace",
+    "gpui",
+];
+
 /// リポジトリルートからの crate ディレクトリ（`crates/sf-editor` など）の役割。
 /// 未登録なら `None`。暗黙の既定の役割には倒さない。
 pub fn role_of_directory(directory: &str) -> Option<Role> {

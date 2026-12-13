@@ -1,7 +1,7 @@
 # stable で動く crate の workspace。nightly と rustc-dev が要る dylint（crates/sf-dylint）は
 # 独立した workspace にして切り離し、こちらのビルドに toolchain 指定を持ち込まない。
 [workspace]
-members = ["crates/sf-lint-spec"]
+members = ["crates/sf-lint-cli", "crates/sf-lint-spec"]
 exclude = ["crates/sf-dylint"]
 resolver = "3"
 

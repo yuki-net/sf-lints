@@ -8,6 +8,11 @@ SnowFairy 本体（`yuki-net/snowfairy`）専用の lint 集。本体からは�
 Cargo.toml                    # stable の workspace
 crates/
   sf-lint-spec/               # Snowfairy の crate の役割定義（UI / State / Feature / Protocol など）
+  sf-lint-cli/                # 型解決が不要な検査の CLI（stable）
+    src/rules/<rule_id>.rs    # 1 ルール 1 ファイル。file 名と ID を揃える
+    tests/catalog.rs          # 実装と理由カタログの 1 対 1 整合
+    tests/rules.rs            # ルールごとの違反・準拠ケース
+    docs/rules/<rule_id>.md   # 理由カタログ
   sf-dylint/                  # dylint ルール。独立 workspace（nightly）
     rust-toolchain.toml       # nightly の指定はこのディレクトリに閉じ込める
     src/<rule>.rs             # 1 ルール 1 ファイル。file 名（snake_case）と lint 名を揃える
@@ -28,6 +33,20 @@ crates/
 
 ## ルール
 
+### sf-lint-cli（構文・manifest・path で判定できる検査）
+
+| ルール | 内容 |
+| --- | --- |
+| [`common_max_file_lines`](crates/sf-lint-cli/docs/rules/common_max_file_lines.md) | 1 ファイル 350 行の上限 |
+| [`common_no_deep_super`](crates/sf-lint-cli/docs/rules/common_no_deep_super.md) | `super` を 2 段以上たどる path |
+| [`common_no_orphan_file_dir`](crates/sf-lint-cli/docs/rules/common_no_orphan_file_dir.md) | `foo.rs` と `foo/` の併置 |
+| [`feature_no_cross_use`](crates/sf-lint-cli/docs/rules/feature_no_cross_use.md) | 機能 crate 同士の直接参照 |
+| [`protocol_no_upstream`](crates/sf-lint-cli/docs/rules/protocol_no_upstream.md) | 契約 crate から上位 crate への依存 |
+| [`state_no_gpui_import`](crates/sf-lint-cli/docs/rules/state_no_gpui_import.md) | `state` 層の GPUI 依存 |
+| [`view_no_direct_io`](crates/sf-lint-cli/docs/rules/view_no_direct_io.md) | view 層の直接 I/O |
+
+違反は `path:line:column: error[arch::<rule_id>]` で出る。例外リストは持たない。
+
 ### sf-dylint（rustc の解決結果が要る検査）
 
 | ルール | 内容 |
@@ -39,7 +58,9 @@ crates/
 
 ## テスト用フィクスチャ
 
-`crates/sf-dylint/fixtures/<rule>/`（`<rule>` は kebab-case）に、入力の `.rs` と期待する診断の `.stderr` を同名で対に置く。
+sf-lint-cli は `tests/rules.rs` が一時ディレクトリに入力を組み立てる。ルールには違反ケースと準拠ケースを必ず対で足す。
+
+sf-dylint は `crates/sf-dylint/fixtures/<rule>/`（`<rule>` は kebab-case）に、入力の `.rs` と期待する診断の `.stderr` を同名で対に置く。
 
 - `fail/`: ルールが違反を報告する入力。`.stderr` は出るべき診断そのもの
 - `pass/`: ルールが何も報告しない入力。`.stderr` は空
@@ -51,6 +72,13 @@ crates/
 1. `fail/<名前>.rs` と `pass/<名前>.rs` を書く。外部 crate は使わず、必要な型はファイル内に定義する
 2. 同名の `.stderr` を置く。`cargo test --locked` の失敗出力が保存先を示すので、内容を確かめて置き換える
 3. 新しいルールなら `tests/ui.rs` にテスト関数を足す
+
+## 使い方
+
+```sh
+cargo run --locked -p sf-lint-cli -- --root <snowfairy のルート>
+cargo run -p sf-lint-cli -- --list-rules
+```
 
 ## 開発
 
@@ -68,6 +96,15 @@ cargo test --locked
 ```
 
 ## ルールを足す
+
+sf-lint-cli:
+
+1. `crates/sf-lint-cli/src/rules/<rule_id>.rs` に `Rule` 実装と `ID` を書く。対象 crate は sf-lint-spec から判定する
+2. `src/rules/mod.rs` の `RULES` と `rule_ids()` に足す
+3. `docs/rules/<rule_id>.md` を 4 見出し（`## What it does` / `## Why` / `## Bad` / `## How to fix`）で書く
+4. `tests/rules.rs` に違反ケースと準拠ケースを足す
+
+sf-dylint:
 
 1. `crates/sf-dylint/src/<rule>.rs` に `declare_lint!` と lint pass を書く
 2. `src/lib.rs` に `mod` と `register_lints` の登録を足す

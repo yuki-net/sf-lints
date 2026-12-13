@@ -1,0 +1,21 @@
+[package]
+name = "sf-lint-cli"
+description = "Snowfairy のコードと構成を構文木・manifest・path から検査する"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+# span-locations が無いと `path:line:column` を出力できない。
+proc-macro2 = { version = "1", features = ["span-locations"] }
+sf-lint-spec = { path = "../sf-lint-spec" }
+syn = { version = "2", features = ["full", "visit"] }
+toml = "0.8"
+walkdir = "2"
+
+[dev-dependencies]
+tempfile = "3"
