@@ -211,7 +211,7 @@ dependencies = [
 
 [[package]]
 name = "sf-lint-cli"
-version = "0.0.2"
+version = "0.0.3"
 dependencies = [
  "proc-macro2",
  "regex",
@@ -224,7 +224,7 @@ dependencies = [
 
 [[package]]
 name = "sf-lint-spec"
-version = "0.0.2"
+version = "0.0.3"
 
 [[package]]
 name = "syn"
