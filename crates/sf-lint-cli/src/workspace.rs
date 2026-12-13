@@ -64,6 +64,8 @@ pub struct Dependency {
     pub line: usize,
     /// `default-features = false` を書いているか。
     pub disables_default_features: bool,
+    /// `optional = true` を書いているか（feature でのみ有効になる依存）。
+    pub optional: bool,
 }
 
 /// 1 crate。

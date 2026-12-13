@@ -88,6 +88,27 @@ impl Rule for LayerDependency {
                 let Some(target_role) = role_of_directory(&target.directory) else {
                     continue;
                 };
+                // 機能 crate は host 側の feature から Host の実装（infrastructure）を引く。
+                // 既定 feature に混ぜると client のビルドへ Host の実装が入るため、
+                // `optional = true` を必須にする。
+                if FEATURE_CRATES.contains(&krate.name.as_str())
+                    && target_role == Role::Infrastructure
+                {
+                    if !dependency.optional {
+                        diagnostics.push(Diagnostic::new(
+                            ID,
+                            &krate.manifest_path,
+                            dependency.line,
+                            1,
+                            format!(
+                                "{} -> {name}: 機能 crate から infrastructure へは optional = true が必須",
+                                krate.name
+                            ),
+                            "features の host だけで有効にする（optional = true）",
+                        ));
+                    }
+                    continue;
+                }
                 if role.allowed_dependencies().contains(&target_role) {
                     continue;
                 }
