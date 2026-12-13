@@ -47,6 +47,9 @@ fn allowed_directions_pass() {
         ("crates/sf-host", "crates/sf-protocol"),
         ("crates/sf-editor", "crates/sf-workspace"),
         ("crates/sf-app", "crates/sf-host"),
+        ("crates/sf-app-desktop", "crates/sf-host"),
+        ("crates/sf-app-web", "crates/sf-app-extensions"),
+        ("crates/sf-app-persistence", "crates/sf-app-shell"),
         ("crates/sf-client", "crates/sf-protocol"),
         (
             "crates/sf-host-local-terminal",
@@ -70,6 +73,8 @@ fn reverse_directions_are_flagged() {
         ("crates/sf-editor", "crates/sf-host"),
         ("crates/sf-app-launcher", "crates/sf-host-platform"),
         ("crates/sf-workspace", "crates/sf-editor"),
+        // 機能 crate への依存を許すのは `HOST_CRATES` だけで、他の層は層の方向で判定する。
+        ("crates/sf-host-runtime", "crates/sf-terminal"),
         (
             "external-extensions/git-contract",
             "external-extensions/example-host",
@@ -98,17 +103,77 @@ fn headless_layers_cannot_depend_on_client_packages() {
         "crates/sf-host",
         "crates/sf-host-runtime",
         "crates/sf-app-persistence",
+        "crates/sf-web-server",
+        "crates/sf-app-core",
     ] {
-        let found = layer_messages(&[(directory, "krate", &["gpui", "rfd"])]);
-        assert_eq!(found.len(), 2, "{directory}");
+        let found = layer_messages(&[(directory, "krate", &["gpui", "gpui-pre", "rfd"])]);
+        assert_eq!(found.len(), 3, "{directory}");
     }
 }
 
 #[test]
 fn client_common_layers_cannot_depend_on_os_packages() {
-    for directory in ["crates/sf-workspace", "crates/sf-ui-kit"] {
+    for directory in [
+        "crates/sf-workspace",
+        "crates/sf-ui-kit",
+        "crates/sf-app-shell",
+        "crates/sf-app-ui-kit",
+        "crates/sf-app-core",
+    ] {
         let found = layer_messages(&[(directory, "krate", &["windows", "raw-window-handle"])]);
         assert_eq!(found.len(), 2, "{directory}");
+    }
+}
+
+#[test]
+fn app_core_cannot_depend_on_rendering_or_os_packages() {
+    let found = layer_messages(&[(
+        "crates/sf-app-core",
+        "sf-app-core",
+        &["gpui", "gpui-pre", "windows", "raw-window-handle"],
+    )]);
+    assert_eq!(found.len(), 4);
+    // snowfairy は `package` で別名を付けて依存する。別名でも同じ package として扱う。
+    let aliased = diagnostics(&[(
+        "crates/sf-app-core/Cargo.toml",
+        "[package]\nname = \"sf-app-core\"\n\n[dependencies]\n\
+         gpui_preview = { package = \"gpui-pre\", version = \"=0.3.9\" }\n",
+    )]);
+    assert_eq!(hits(&aliased, RULE).len(), 1);
+}
+
+#[test]
+fn host_crates_need_default_features_disabled_for_feature_crates() {
+    let check = |dependency: &str| {
+        let content = format!("[package]\nname = \"sf-host\"\n\n[dependencies]\n{dependency}\n");
+        let found = diagnostics(&[
+            ("crates/sf-host/Cargo.toml", &content),
+            (
+                "crates/sf-terminal/Cargo.toml",
+                &manifest("sf-terminal", &[]),
+            ),
+        ]);
+        messages(&hits(&found, RULE))
+    };
+    assert!(
+        check(
+            "sf-terminal = { path = \"../sf-terminal\", default-features = false, \
+             features = [\"host\"] }"
+        )
+        .is_empty()
+    );
+    for dependency in [
+        "sf-terminal = { path = \"../sf-terminal\" }",
+        "sf-terminal = { path = \"../sf-terminal\", features = [\"host\"] }",
+        "sf-terminal = { path = \"../sf-terminal\", default-features = true }",
+        "sf-terminal = \"1\"",
+    ] {
+        let found = check(dependency);
+        assert_eq!(found.len(), 1, "{dependency}");
+        assert!(
+            found[0].contains("default-features = false が必須"),
+            "{dependency}"
+        );
     }
 }
 

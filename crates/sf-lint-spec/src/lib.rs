@@ -181,16 +181,24 @@ impl Role {
 /// `crates/<名前>` の役割。ディレクトリ名がそのまま package 名になる。
 pub const CRATES: &[(&str, Role)] = &[
     ("sf-app", Role::DesktopEntry),
+    ("sf-app-core", Role::SfClient),
+    ("sf-app-desktop", Role::DesktopEntry),
     ("sf-app-extensions", Role::SfAppExtensions),
     ("sf-app-launcher", Role::DesktopLauncher),
     ("sf-app-persistence", Role::DesktopPersistence),
+    ("sf-app-shell", Role::SfWorkspace),
+    ("sf-app-ui-kit", Role::UiKit),
+    ("sf-app-web", Role::WebEntry),
     ("sf-app-web-wasm", Role::WebEntry),
+    ("sf-app-workbench", Role::DesktopEntry),
     ("sf-client", Role::SfClient),
     ("sf-editor", Role::Ui),
     ("sf-extension-api", Role::Models),
+    ("sf-extension-worker", Role::Infrastructure),
     ("sf-files", Role::Ui),
     ("sf-host", Role::Host),
     ("sf-host-extension-runtime", Role::Infrastructure),
+    ("sf-host-extensions", Role::Infrastructure),
     ("sf-host-extensions-entry", Role::Infrastructure),
     ("sf-host-local-process", Role::Infrastructure),
     ("sf-host-local-terminal", Role::Infrastructure),
@@ -198,10 +206,12 @@ pub const CRATES: &[(&str, Role)] = &[
     ("sf-host-remote", Role::Transport),
     ("sf-host-runtime", Role::Runtime),
     ("sf-host-web", Role::Transport),
+    ("sf-launcher", Role::DesktopLauncher),
     ("sf-mcp", Role::Runtime),
     ("sf-protocol", Role::Models),
     ("sf-terminal", Role::Ui),
     ("sf-ui-kit", Role::UiKit),
+    ("sf-web-server", Role::Transport),
     ("sf-workspace", Role::SfWorkspace),
 ];
 
@@ -220,6 +230,10 @@ pub const EXTENSION_ROLES: &[(&str, Role)] = &[
 
 /// 互いに直接参照してはいけないビルトイン機能 crate。
 pub const FEATURE_CRATES: &[&str] = &["sf-editor", "sf-files", "sf-terminal"];
+
+/// Host 側の crate。機能 crate へは `default-features = false` で依存する。
+/// client 側の feature を引いて GPUI を Host へ持ち込まないための条件。
+pub const HOST_CRATES: &[&str] = &["sf-host", "sf-host-extensions", "sf-host-local-terminal"];
 
 /// 上位の crate に依存してはいけない契約 crate。
 pub const CONTRACT_CRATES: &[&str] = &["sf-extension-api", "sf-protocol"];
@@ -334,6 +348,34 @@ mod tests {
         }
         for name in CONTRACT_CRATES {
             assert_eq!(role_of_crate(name), Some(Role::Models), "{name}");
+        }
+    }
+
+    #[test]
+    fn renamed_crates_keep_the_layer_of_their_old_name() {
+        // 移行中は旧名と新名が併存する。層がずれると依存方向の検査が通らなくなる。
+        for (new, old) in [
+            ("sf-extension-worker", "sf-host-extension-runtime"),
+            ("sf-host-extensions", "sf-host-extensions-entry"),
+            ("sf-app-core", "sf-client"),
+            ("sf-app-shell", "sf-workspace"),
+            ("sf-app-workbench", "sf-app"),
+            ("sf-app-desktop", "sf-app"),
+            ("sf-app-web", "sf-app-web-wasm"),
+            ("sf-app-ui-kit", "sf-ui-kit"),
+            ("sf-launcher", "sf-app-launcher"),
+            ("sf-web-server", "sf-host-web"),
+        ] {
+            assert!(role_of_crate(new).is_some(), "{new}");
+            assert_eq!(role_of_crate(new), role_of_crate(old), "{new} / {old}");
+        }
+    }
+
+    #[test]
+    fn host_crates_are_registered_and_not_features() {
+        for name in HOST_CRATES {
+            assert!(role_of_crate(name).is_some(), "{name}");
+            assert!(!FEATURE_CRATES.contains(name), "{name}");
         }
     }
 
