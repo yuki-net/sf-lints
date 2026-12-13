@@ -11,7 +11,7 @@ crates/
   sf-lint-cli/                # 型解決が不要な検査の CLI（stable）
     src/rules/<rule_id>.rs    # 1 ルール 1 ファイル。file 名と ID を揃える
     tests/catalog.rs          # 実装と理由カタログの 1 対 1 整合
-    tests/rules.rs            # ルールごとの違反・準拠ケース
+    tests/*.rs                # ルールごとの違反・準拠ケース
     docs/rules/<rule_id>.md   # 理由カタログ
   sf-dylint/                  # dylint ルール。独立 workspace（nightly）
     rust-toolchain.toml       # nightly の指定はこのディレクトリに閉じ込める
@@ -39,11 +39,17 @@ crates/
 | --- | --- |
 | [`common_max_file_lines`](crates/sf-lint-cli/docs/rules/common_max_file_lines.md) | 1 ファイル 350 行の上限 |
 | [`common_no_deep_super`](crates/sf-lint-cli/docs/rules/common_no_deep_super.md) | `super` を 2 段以上たどる path |
+| [`common_no_duplicate_type_name`](crates/sf-lint-cli/docs/rules/common_no_duplicate_type_name.md) | 複数の crate にある同名の公開型 |
+| [`common_no_external_path_module`](crates/sf-lint-cli/docs/rules/common_no_external_path_module.md) | `#[path]` で crate の外を読み込む参照 |
 | [`common_no_orphan_file_dir`](crates/sf-lint-cli/docs/rules/common_no_orphan_file_dir.md) | `foo.rs` と `foo/` の併置 |
+| [`common_no_prohibited_comment`](crates/sf-lint-cli/docs/rules/common_no_prohibited_comment.md) | 追跡できないメモ・先送りの言い回し・コメントアウト |
 | [`feature_no_cross_use`](crates/sf-lint-cli/docs/rules/feature_no_cross_use.md) | 機能 crate 同士の直接参照 |
+| [`protocol_no_language_data`](crates/sf-lint-cli/docs/rules/protocol_no_language_data.md) | 共通型の crate の言語データ |
 | [`protocol_no_upstream`](crates/sf-lint-cli/docs/rules/protocol_no_upstream.md) | 契約 crate から上位 crate への依存 |
 | [`state_no_gpui_import`](crates/sf-lint-cli/docs/rules/state_no_gpui_import.md) | `state` 層の GPUI 依存 |
 | [`view_no_direct_io`](crates/sf-lint-cli/docs/rules/view_no_direct_io.md) | view 層の直接 I/O |
+| [`ui_desktop_layout_contract`](crates/sf-lint-cli/docs/rules/ui_desktop_layout_contract.md) | 廃止した Layout API と Feature からの内部依存 |
+| [`boundary_layer_dependency`](crates/sf-lint-cli/docs/rules/boundary_layer_dependency.md) | crate の層の依存方向 |
 
 違反は `path:line:column: error[arch::<rule_id>]` で出る。例外リストは持たない。
 
@@ -58,7 +64,7 @@ crates/
 
 ## テスト用フィクスチャ
 
-sf-lint-cli は `tests/rules.rs` が一時ディレクトリに入力を組み立てる。ルールには違反ケースと準拠ケースを必ず対で足す。
+sf-lint-cli は `tests/*.rs` が一時ディレクトリに入力を組み立てる。ルールには違反ケースと準拠ケースを必ず対で足す。
 
 sf-dylint は `crates/sf-dylint/fixtures/<rule>/`（`<rule>` は kebab-case）に、入力の `.rs` と期待する診断の `.stderr` を同名で対に置く。
 
@@ -102,7 +108,7 @@ sf-lint-cli:
 1. `crates/sf-lint-cli/src/rules/<rule_id>.rs` に `Rule` 実装と `ID` を書く。対象 crate は sf-lint-spec から判定する
 2. `src/rules/mod.rs` の `RULES` と `rule_ids()` に足す
 3. `docs/rules/<rule_id>.md` を 4 見出し（`## What it does` / `## Why` / `## Bad` / `## How to fix`）で書く
-4. `tests/rules.rs` に違反ケースと準拠ケースを足す
+4. `tests/` に違反ケースと準拠ケースを足す
 
 sf-dylint:
 

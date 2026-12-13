@@ -62,6 +62,107 @@ impl Role {
         }
     }
 
+    /// この役割の crate が依存してよい役割。
+    pub const fn allowed_dependencies(self) -> &'static [Role] {
+        use Role::*;
+        match self {
+            Models => &[Models],
+            // 拡張の契約は、その拡張を使う層（Host 実装・Client 状態・UI）だけが参照できる。
+            ExtensionContract => &[ExtensionContract, Models],
+            Protocol => &[Protocol, Models],
+            Application => &[Application, Models],
+            Runtime => &[Runtime, Application, Models, Protocol],
+            Infrastructure => &[
+                Infrastructure,
+                Application,
+                Runtime,
+                Models,
+                ExtensionContract,
+            ],
+            Transport => &[Transport, Runtime, Protocol, Models, SfClient],
+            Host => &[
+                Host,
+                Runtime,
+                Application,
+                Infrastructure,
+                Transport,
+                Models,
+                Protocol,
+            ],
+            Ui => &[
+                Ui,
+                SfWorkspace,
+                UiKit,
+                ClientState,
+                Models,
+                Protocol,
+                ExtensionContract,
+            ],
+            ClientState => &[
+                ClientState,
+                SfWorkspace,
+                Models,
+                Protocol,
+                SfClient,
+                ExtensionContract,
+            ],
+            DesktopPersistence => &[DesktopPersistence, ClientState, SfWorkspace, Models],
+            DesktopEntry => &[
+                DesktopEntry,
+                SfAppExtensions,
+                Ui,
+                ClientState,
+                SfWorkspace,
+                UiKit,
+                DesktopPersistence,
+                DesktopLauncher,
+                Host,
+                Runtime,
+                Application,
+                Infrastructure,
+                Transport,
+                Models,
+                Protocol,
+                ExtensionContract,
+            ],
+            DesktopLauncher => &[DesktopLauncher],
+            // 外部拡張の Client 実装の組み立て。Host の実装や wire 契約へは依存しない。
+            SfAppExtensions => &[
+                SfAppExtensions,
+                Ui,
+                ClientState,
+                SfWorkspace,
+                UiKit,
+                Models,
+                Protocol,
+                ExtensionContract,
+            ],
+            WebEntry => &[
+                WebEntry,
+                SfAppExtensions,
+                Ui,
+                DesktopEntry,
+                ClientState,
+                SfWorkspace,
+                Models,
+                Protocol,
+                SfClient,
+                ExtensionContract,
+            ],
+            SfClient => &[SfClient, Models, Protocol],
+            UiKit => &[UiKit, Models, Protocol],
+            SfWorkspace => &[
+                SfWorkspace,
+                UiKit,
+                ClientState,
+                SfClient,
+                Models,
+                Protocol,
+                ExtensionContract,
+            ],
+        }
+    }
+
     /// この役割の crate が画面を描画し得るか。GPUI への依存を禁じる層は `false`。
     pub const fn can_render(self) -> bool {
         matches!(
@@ -122,6 +223,25 @@ pub const FEATURE_CRATES: &[&str] = &["sf-editor", "sf-files", "sf-terminal"];
 
 /// 上位の crate に依存してはいけない契約 crate。
 pub const CONTRACT_CRATES: &[&str] = &["sf-extension-api", "sf-protocol"];
+
+/// 層の許可だけでは表せない、参照してよい module を限定した依存。
+/// launcher は Desktop と同じ表示名・保存先を使うため `app_identity` だけを参照する。
+pub const MODULE_LIMITED_DEPENDENCIES: &[(&str, &str, &str)] =
+    &[("sf-app-launcher", "sf-protocol", "app_identity")];
+
+/// 複数の crate を module へ統合した crate。同名の公開型を module 単位で検査し、
+/// 統合前の crate 境界と同じ安全網を保つ。
+pub const MODULE_SCOPED_CRATES: &[&str] = &[
+    "sf-app",
+    "sf-editor",
+    "sf-files",
+    "sf-protocol",
+    "sf-terminal",
+    "sf-workspace",
+];
+
+/// 表示言語データを持たない共通型の crate。文言の所有者は `sf-ui-kit`。
+pub const COMMON_TYPE_CRATE: &str = "sf-protocol";
 
 /// 契約 crate が依存してはいけない上位の package。
 pub const CONTRACT_FORBIDDEN_DEPENDENCIES: &[&str] = &[

@@ -11,10 +11,15 @@ use std::path::{Path, PathBuf};
 
 use walkdir::{DirEntry, WalkDir};
 
+use crate::manifest::{dependencies, workspace_defaults, workspace_members};
+
 // 生成物・外部コード。深さに関係なく走査しない。
 const ALWAYS_SKIPPED_DIRECTORIES: &[&str] = &[".git", "target", "vendor", "node_modules"];
-// リポジトリ直下でだけ走査しない管理ディレクトリ。crate 内の同名 module は走査する。
+// リポジトリ直下の管理ディレクトリ。構造の規則は走査せず、コード全体の規則だけが読む。
+// crate 内の同名 module は構造の規則も走査する。
 const ROOT_SKIPPED_DIRECTORIES: &[&str] = &["tools", "sites", "assets", "docs"];
+/// コード全体の規則が読む拡張子。CSS・HTML・Markdown は散文のため対象外。
+const CODE_EXTENSIONS: &[&str] = &["rs", "ts", "tsx", "js", "jsx", "mjs", "cjs", "py"];
 
 /// 1 つの Rust ソース。
 pub struct SourceFile {
@@ -92,8 +97,11 @@ impl CrateInfo {
 pub struct SourceTree {
     root: PathBuf,
     files: Vec<SourceFile>,
+    code_files: Vec<SourceFile>,
     directories: BTreeSet<String>,
     crates: Vec<CrateInfo>,
+    packages: BTreeMap<String, String>,
+    members: Vec<String>,
 }
 
 impl SourceTree {
@@ -104,25 +112,44 @@ impl SourceTree {
         let mut workspace = Self {
             root,
             files: Vec::new(),
+            code_files: Vec::new(),
             directories: BTreeSet::new(),
             crates: Vec::new(),
+            packages: BTreeMap::new(),
+            members: Vec::new(),
         };
+        workspace.members = workspace_members(&workspace.root)?;
         let defaults = workspace_defaults(&workspace.root)?;
         let walker = WalkDir::new(&workspace.root)
             .into_iter()
             .filter_entry(is_relevant_entry);
         for entry in walker {
             let entry = entry.map_err(|error| error.to_string())?;
+            let relative = workspace.relative(entry.path());
+            let managed = in_managed_directory(&relative, entry.file_type().is_dir());
             if entry.file_type().is_dir() {
-                workspace
-                    .directories
-                    .insert(workspace.relative(entry.path()));
-            } else if entry.file_name() == "Cargo.toml" {
-                workspace.push_crate(entry.path(), &defaults)?;
-            } else if entry.path().extension().is_some_and(|ext| ext == "rs") {
-                workspace.push_source(entry.path())?;
+                if !managed {
+                    workspace.directories.insert(relative);
+                }
+                continue;
+            }
+            let extension = entry.path().extension().and_then(|ext| ext.to_str());
+            if entry.file_name() == "Cargo.toml" {
+                workspace.push_package(entry.path())?;
+                if !managed {
+                    workspace.push_crate(entry.path(), &defaults)?;
+                }
+            } else if extension.is_some_and(|ext| CODE_EXTENSIONS.contains(&ext)) {
+                let source = workspace.read_source(entry.path())?;
+                if extension == Some("rs") && !managed {
+                    workspace.files.push(workspace.read_source(entry.path())?);
+                }
+                workspace.code_files.push(source);
             }
         }
+        workspace
+            .code_files
+            .sort_by(|left, right| left.relative.cmp(&right.relative));
         Ok(workspace)
     }
 
@@ -143,6 +170,42 @@ impl SourceTree {
         &self.crates
     }
 
+    /// 管理ディレクトリを含むリポジトリ全体のコード（path 順）。
+    pub fn code_files(&self) -> &[SourceFile] {
+        &self.code_files
+    }
+
+    /// ルート workspace の member crate。`members` の指定が無ければ全 crate。
+    pub fn member_crates(&self) -> impl Iterator<Item = &CrateInfo> {
+        self.crates.iter().filter(|krate| {
+            self.members.is_empty()
+                || self
+                    .members
+                    .iter()
+                    .any(|member| match member.strip_suffix("/*") {
+                        Some(parent) => krate
+                            .directory
+                            .rsplit_once('/')
+                            .is_some_and(|(directory, _)| directory == parent),
+                        None => krate.directory == *member,
+                    })
+        })
+    }
+
+    /// `path` を含む crate の `(ディレクトリ, package 名)`。
+    pub fn package_of(&self, path: &str) -> Option<(&str, &str)> {
+        let mut directory = path;
+        loop {
+            directory = directory.rsplit_once('/').map_or("", |(parent, _)| parent);
+            if let Some((directory, name)) = self.packages.get_key_value(directory) {
+                return Some((directory.as_str(), name.as_str()));
+            }
+            if directory.is_empty() {
+                return None;
+            }
+        }
+    }
+
     fn relative(&self, path: &Path) -> String {
         path.strip_prefix(&self.root)
             .unwrap_or(path)
@@ -150,16 +213,35 @@ impl SourceTree {
             .replace('\\', "/")
     }
 
-    fn push_source(&mut self, path: &Path) -> Result<(), String> {
+    fn read_source(&self, path: &Path) -> Result<SourceFile, String> {
         let text = fs::read_to_string(path)
             .map_err(|error| format!("{}: 読めない: {error}", path.display()))?;
         let line_count = text.lines().count();
-        self.files.push(SourceFile {
+        Ok(SourceFile {
             relative: self.relative(path),
             text,
             line_count,
             syntax: OnceCell::new(),
+        })
+    }
+
+    /// 走査対象外のディレクトリを含む全 crate の package 名。読めない manifest は
+    /// ディレクトリ名で代用するため、ここでは失敗にしない。
+    fn push_package(&mut self, path: &Path) -> Result<(), String> {
+        let text = fs::read_to_string(path)
+            .map_err(|error| format!("{}: 読めない: {error}", path.display()))?;
+        let name = text.parse::<toml::Table>().ok().and_then(|value| {
+            value
+                .get("package")?
+                .get("name")?
+                .as_str()
+                .map(str::to_string)
         });
+        if let Some(name) = name {
+            let manifest = self.relative(path);
+            let directory = manifest.strip_suffix("/Cargo.toml").unwrap_or("");
+            self.packages.insert(directory.to_string(), name);
+        }
         Ok(())
     }
 
@@ -197,7 +279,7 @@ impl SourceTree {
     }
 }
 
-/// 検査対象の file か。生成物と、リポジトリ直下の管理ディレクトリを外す。
+/// 検査対象の entry か。生成物と外部コードを外す。
 fn is_relevant_entry(entry: &DirEntry) -> bool {
     if !entry.file_type().is_dir() {
         return true;
@@ -205,147 +287,15 @@ fn is_relevant_entry(entry: &DirEntry) -> bool {
     let Some(name) = entry.file_name().to_str() else {
         return true;
     };
-    if ALWAYS_SKIPPED_DIRECTORIES.contains(&name) {
-        return false;
-    }
-    !(entry.depth() == 1 && ROOT_SKIPPED_DIRECTORIES.contains(&name))
+    !ALWAYS_SKIPPED_DIRECTORIES.contains(&name)
 }
 
-/// ルート workspace の `[workspace.dependencies]`（キー → package 名）。
-/// `workspace = true` で継承した依存の実 package 名を解決するために使う。
-fn workspace_defaults(root: &Path) -> Result<BTreeMap<String, String>, String> {
-    let manifest = root.join("Cargo.toml");
-    if !manifest.exists() {
-        return Ok(BTreeMap::new());
-    }
-    let text = fs::read_to_string(&manifest)
-        .map_err(|error| format!("{}: 読めない: {error}", manifest.display()))?;
-    let value: toml::Value = text
-        .parse()
-        .map_err(|error| format!("{}: TOML として壊れている: {error}", manifest.display()))?;
-    let mut defaults = BTreeMap::new();
-    if let Some(table) = value
-        .get("workspace")
-        .and_then(|workspace| workspace.get("dependencies"))
-        .and_then(|dependencies| dependencies.as_table())
-    {
-        for (key, value) in table {
-            let name = value
-                .get("package")
-                .and_then(|package| package.as_str())
-                .unwrap_or(key);
-            defaults.insert(key.clone(), name.to_string());
-        }
-    }
-    Ok(defaults)
-}
-
-/// `[dependencies]`・`[dev-dependencies]`・`[build-dependencies]`・
-/// `[target.*.dependencies]` を平坦に集める。
-fn dependencies(
-    manifest: &toml::Value,
-    text: &str,
-    defaults: &BTreeMap<String, String>,
-) -> Vec<Dependency> {
-    let mut found = Vec::new();
-    for key in ["dependencies", "dev-dependencies", "build-dependencies"] {
-        collect_table(manifest.get(key), key, text, defaults, &mut found);
-    }
-    if let Some(targets) = manifest.get("target").and_then(|target| target.as_table()) {
-        for (target, value) in targets {
-            for key in ["dependencies", "dev-dependencies", "build-dependencies"] {
-                let table = format!("target.{target}.{key}");
-                collect_table(value.get(key), &table, text, defaults, &mut found);
-            }
-        }
-    }
-    found
-}
-
-fn collect_table(
-    table: Option<&toml::Value>,
-    table_name: &str,
-    text: &str,
-    defaults: &BTreeMap<String, String>,
-    found: &mut Vec<Dependency>,
-) {
-    let Some(table) = table.and_then(|table| table.as_table()) else {
-        return;
+/// リポジトリ直下の管理ディレクトリの中（またはそのもの）か。
+fn in_managed_directory(relative: &str, is_directory: bool) -> bool {
+    let top = match relative.split_once('/') {
+        Some((top, _)) => top,
+        None if is_directory => relative,
+        None => return false,
     };
-    for (key, value) in table {
-        let name = if let Some(package) = value.get("package").and_then(|package| package.as_str())
-        {
-            package
-        } else if value
-            .get("workspace")
-            .and_then(|workspace| workspace.as_bool())
-            .unwrap_or(false)
-        {
-            defaults.get(key).map(String::as_str).unwrap_or(key)
-        } else {
-            key
-        };
-        found.push(Dependency {
-            name: name.to_string(),
-            line: dependency_line(text, key, table_name),
-        });
-    }
-}
-
-/// 表ごとに key の宣言行を探す。同じ key が別の表（target 別など）にもあるとき、
-/// 違う行を診断に使わない。
-fn dependency_line(text: &str, key: &str, table: &str) -> usize {
-    let wanted = normalize(table);
-    let mut sections = sections(text);
-    sections.sort_by_key(|(name, _, _)| if normalize(name) == wanted { 0 } else { 1 });
-    let suffix = table.rsplit('.').next().unwrap_or(table);
-    for (name, start, end) in &sections {
-        let same_table = normalize(name) == wanted;
-        let same_suffix = name == suffix || name.ends_with(&format!(".{suffix}"));
-        if !same_table && !same_suffix {
-            continue;
-        }
-        for line in *start..=*end {
-            if declares_key(text.lines().nth(line - 1).unwrap_or(""), key) {
-                return line;
-            }
-        }
-    }
-    1
-}
-
-/// 表の一覧 `(名前, 本文の開始行, 終了行)`。行は 1 始まり。
-fn sections(text: &str) -> Vec<(String, usize, usize)> {
-    let mut sections: Vec<(String, usize, usize)> = Vec::new();
-    let total = text.lines().count().max(1);
-    for (index, line) in text.lines().enumerate() {
-        let trimmed = line.trim();
-        let Some(header) = trimmed
-            .strip_prefix('[')
-            .and_then(|rest| rest.strip_suffix(']'))
-        else {
-            continue;
-        };
-        if let Some((_, _, end)) = sections.last_mut() {
-            *end = index;
-        }
-        sections.push((header.to_string(), index + 2, total));
-    }
-    sections
-}
-
-fn normalize(table: &str) -> String {
-    table.replace(['\'', '"'], "")
-}
-
-fn declares_key(line: &str, key: &str) -> bool {
-    let trimmed = line.trim_start();
-    let rest = trimmed
-        .strip_prefix(key)
-        .or_else(|| trimmed.strip_prefix(&format!("\"{key}\"")));
-    let Some(rest) = rest else {
-        return false;
-    };
-    let rest = rest.trim_start();
-    rest.starts_with('=') || rest.starts_with('.')
+    ROOT_SKIPPED_DIRECTORIES.contains(&top)
 }

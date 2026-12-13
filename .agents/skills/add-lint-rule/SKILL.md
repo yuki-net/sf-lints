@@ -64,7 +64,7 @@ ID は `<対象>_<禁止すること>` の snake_case にする。同じ対象�
 
 1. `crates/sf-lint-cli/src/rules/<id>.rs` に `ID` と `Rule` 実装を書く。ソースは `context.workspace`、構文木は `context.syntax` から取る（解析できないファイルを握り潰さない）。
 2. `src/rules/mod.rs` の `mod`・`RULES`・`rule_ids()` に足す。
-3. `tests/rules.rs` に、違反を検出するケースと準拠した入力を通すケースを対で足す。対象外の crate を読み飛ばすケースも足す。
+3. `tests/` に、違反を検出するケースと準拠した入力を通すケースを対で足す。対象外の crate を読み飛ばすケースも足す。
 4. `cargo run -p sf-lint-cli -- --root <snowfairy>` で現状の違反件数を確かめる。
 
 ### sf-dylint

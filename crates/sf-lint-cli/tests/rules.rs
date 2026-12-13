@@ -4,33 +4,11 @@
 
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
 
-use std::fs;
-use std::path::Path;
+mod support;
 
-use sf_lint_cli::{Diagnostic, SourceTree, run};
+use sf_lint_cli::{SourceTree, run};
+use support::{diagnostics, hits, write_files};
 use tempfile::TempDir;
-
-fn diagnostics(files: &[(&str, &str)]) -> Vec<Diagnostic> {
-    let directory = TempDir::new().unwrap();
-    write_files(directory.path(), files);
-    let workspace = SourceTree::load(directory.path()).unwrap();
-    run(&workspace).unwrap()
-}
-
-fn write_files(root: &Path, files: &[(&str, &str)]) {
-    for (path, content) in files {
-        let path = root.join(path);
-        fs::create_dir_all(path.parent().unwrap()).unwrap();
-        fs::write(path, content).unwrap();
-    }
-}
-
-fn hits<'a>(diagnostics: &'a [Diagnostic], rule: &str) -> Vec<&'a Diagnostic> {
-    diagnostics
-        .iter()
-        .filter(|diagnostic| diagnostic.rule == rule)
-        .collect()
-}
 
 fn many_lines(count: usize) -> String {
     (0..count).map(|_| "// filler\n").collect()
