@@ -748,11 +748,11 @@ dependencies = [
 
 [[package]]
 name = "sf-lint-spec"
-version = "0.0.3"
+version = "0.0.4"
 
 [[package]]
 name = "sf_dylint"
-version = "0.0.3"
+version = "0.0.4"
 dependencies = [
  "dylint_linting",
  "dylint_testing",
