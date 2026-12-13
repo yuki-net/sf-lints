@@ -108,6 +108,10 @@ fn collect_table(
                 .get("default-features")
                 .and_then(|default_features| default_features.as_bool())
                 == Some(false),
+            optional: value
+                .get("optional")
+                .and_then(|optional| optional.as_bool())
+                == Some(true),
         });
     }
 }

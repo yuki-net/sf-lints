@@ -178,6 +178,39 @@ fn host_crates_need_default_features_disabled_for_feature_crates() {
 }
 
 #[test]
+fn feature_crates_need_optional_for_infrastructure_dependencies() {
+    let check = |dependency: &str| {
+        let content = format!(
+            "[package]
+name = \"sf-terminal\"
+
+[dependencies]
+{dependency}
+"
+        );
+        let found = diagnostics(&[
+            ("crates/sf-terminal/Cargo.toml", &content),
+            (
+                "crates/sf-host-platform/Cargo.toml",
+                &manifest("sf-host-platform", &[]),
+            ),
+        ]);
+        messages(&hits(&found, RULE))
+    };
+    assert!(
+        check("sf-host-platform = { path = \"../sf-host-platform\", optional = true }").is_empty()
+    );
+    for dependency in [
+        "sf-host-platform = { path = \"../sf-host-platform\" }",
+        "sf-host-platform = { path = \"../sf-host-platform\", optional = false }",
+    ] {
+        let found = check(dependency);
+        assert_eq!(found.len(), 1, "{dependency}");
+        assert!(found[0].contains("optional = true が必須"), "{dependency}");
+    }
+}
+
+#[test]
 fn crates_outside_workspace_members_are_ignored() {
     let found = diagnostics(&[
         (
