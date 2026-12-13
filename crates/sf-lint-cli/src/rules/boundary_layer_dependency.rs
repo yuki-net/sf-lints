@@ -4,7 +4,9 @@
 //! 依存を検査できないため、それ自体を違反にする。
 
 use regex::Regex;
-use sf_lint_spec::{MODULE_LIMITED_DEPENDENCIES, Role, role_of_directory};
+use sf_lint_spec::{
+    FEATURE_CRATES, HOST_CRATES, MODULE_LIMITED_DEPENDENCIES, Role, role_of_directory,
+};
 
 use crate::rules::{CheckContext, Rule, lex, util};
 use crate::{CrateInfo, Diagnostic};
@@ -14,7 +16,7 @@ pub const ID: &str = "boundary_layer_dependency";
 /// OS API を直接持たない Client 共通層が依存してはいけない package。
 const OS_DEPENDENCIES: &[&str] = &["windows", "raw-window-handle"];
 /// 画面を持たない層が依存してはいけない package。
-const CLIENT_DEPENDENCIES: &[&str] = &["gpui", "rfd"];
+const CLIENT_DEPENDENCIES: &[&str] = &["gpui", "gpui-pre", "rfd"];
 
 pub struct LayerDependency;
 
@@ -65,6 +67,24 @@ impl Rule for LayerDependency {
                     }
                     continue;
                 };
+                // Host 側の crate は機能 crate に依存してよい。ただし client 側の feature を
+                // 引くと GPUI が Host に入るため、`default-features = false` を必須にする。
+                if HOST_CRATES.contains(&krate.name.as_str()) && FEATURE_CRATES.contains(&name) {
+                    if !dependency.disables_default_features {
+                        diagnostics.push(Diagnostic::new(
+                            ID,
+                            &krate.manifest_path,
+                            dependency.line,
+                            1,
+                            format!(
+                                "{} -> {name}: Host 側から機能 crate へは default-features = false が必須",
+                                krate.name
+                            ),
+                            "default-features = false, features = [\"host\"] で依存する",
+                        ));
+                    }
+                    continue;
+                }
                 let Some(target_role) = role_of_directory(&target.directory) else {
                     continue;
                 };

@@ -62,6 +62,8 @@ pub struct Dependency {
     pub name: String,
     /// manifest 上の行番号（1 始まり）。違反位置に使う。
     pub line: usize,
+    /// `default-features = false` を書いているか。
+    pub disables_default_features: bool,
 }
 
 /// 1 crate。

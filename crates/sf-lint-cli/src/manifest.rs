@@ -104,6 +104,10 @@ fn collect_table(
         found.push(Dependency {
             name: name.to_string(),
             line: dependency_line(text, key, table_name),
+            disables_default_features: value
+                .get("default-features")
+                .and_then(|default_features| default_features.as_bool())
+                == Some(false),
         });
     }
 }
