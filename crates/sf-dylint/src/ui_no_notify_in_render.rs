@@ -8,6 +8,8 @@ use rustc_lint::{LateContext, LateLintPass, LintContext};
 use rustc_span::Span;
 use rustc_span::def_id::LocalDefId;
 
+use crate::scope::renders;
+
 dylint_linting::declare_lint! {
     /// 描画中に notify すると次のフレームを予約し、描画がループする。
     pub UI_NO_NOTIFY_IN_RENDER,
@@ -27,6 +29,9 @@ dylint_linting::impl_lint_pass!(UiNoNotifyInRender => [UI_NO_NOTIFY_IN_RENDER]);
 
 impl<'tcx> LateLintPass<'tcx> for UiNoNotifyInRender {
     fn check_item(&mut self, cx: &LateContext<'tcx>, item: &'tcx Item<'tcx>) {
+        if !renders(cx) {
+            return;
+        }
         let ItemKind::Impl(impl_) = item.kind else {
             return;
         };

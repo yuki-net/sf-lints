@@ -8,6 +8,8 @@ use rustc_lint::{LateContext, LateLintPass, LintContext};
 use rustc_span::Span;
 use rustc_span::def_id::LocalDefId;
 
+use crate::scope::renders;
+
 dylint_linting::declare_lint! {
     /// 描画中にブロッキング I/O を呼ぶと、ウィンドウ全体が止まる。
     pub UI_THREAD_BLOCKING_IO,
@@ -27,6 +29,9 @@ dylint_linting::impl_lint_pass!(UiThreadBlockingIo => [UI_THREAD_BLOCKING_IO]);
 
 impl<'tcx> LateLintPass<'tcx> for UiThreadBlockingIo {
     fn check_item(&mut self, cx: &LateContext<'tcx>, item: &'tcx Item<'tcx>) {
+        if !renders(cx) {
+            return;
+        }
         let ItemKind::Impl(impl_) = item.kind else {
             return;
         };

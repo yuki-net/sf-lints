@@ -27,9 +27,14 @@ fn stems(directory: &Path, extension: &str) -> BTreeSet<String> {
         .collect()
 }
 
+/// `src/` のうちルールではない共有 module。
+const SHARED_MODULES: &[&str] = &["scope"];
+
 /// `src/<rule>.rs` の module 名。file 名がそのまま lint の id になる。
 fn implemented_rules() -> BTreeSet<String> {
-    stems(&root().join("src"), "rs")
+    let mut rules = stems(&root().join("src"), "rs");
+    rules.retain(|stem| !SHARED_MODULES.contains(&stem.as_str()));
+    rules
 }
 
 fn documented_rules() -> BTreeSet<String> {

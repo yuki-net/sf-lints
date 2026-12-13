@@ -1,22 +1,23 @@
-[package]
-# dylint は library 名と build された file 名（snowfairy_lints.dll）を突き合わせるため、
-# crate 名だけ snake_case にする。他の crate の命名規約（tool-*）とは別扱い。
-name = "snowfairy_lints"
-version = "0.1.0"
+# stable で動く crate の workspace。nightly と rustc-dev が要る dylint（crates/sf-dylint）は
+# 独立した workspace にして切り離し、こちらのビルドに toolchain 指定を持ち込まない。
+[workspace]
+members = ["crates/sf-lint-spec"]
+exclude = ["crates/sf-dylint"]
+resolver = "3"
+
+[workspace.package]
+version = "0.0.1"
 edition = "2024"
+license = "MIT"
 publish = false
 
-[lib]
-crate-type = ["cdylib", "rlib"]
+[workspace.lints.rust]
+unsafe_code = "forbid"
 
-[workspace]
-
-[features]
-constituent = []
-
-[dependencies]
-dylint_linting = "6.4.0"
-rustversion = "1.0"
-
-[dev-dependencies]
-dylint_testing = "6.4.0"
+[workspace.lints.clippy]
+dbg_macro = "deny"
+todo = "deny"
+unimplemented = "deny"
+unwrap_used = "deny"
+expect_used = "deny"
+panic = "deny"
