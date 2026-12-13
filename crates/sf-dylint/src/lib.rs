@@ -13,6 +13,7 @@ extern crate rustc_span;
 dylint_linting::dylint_library!();
 
 mod boundary_no_raw_rpc_in_view;
+mod scope;
 mod stale_async_write;
 mod ui_no_notify_in_render;
 mod ui_thread_blocking_io;

@@ -1,0 +1,3 @@
+# compiletest は .stderr をバイト列で比較する。Windows の autocrlf でも LF のまま取り出す。
+*.stderr text eol=lf
+*.rs text eol=lf

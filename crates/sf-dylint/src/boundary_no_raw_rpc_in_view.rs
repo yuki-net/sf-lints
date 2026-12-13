@@ -6,6 +6,8 @@ use rustc_hir::{Expr, ExprKind, QPath, TyKind};
 use rustc_lint::{LateContext, LateLintPass, LintContext};
 use rustc_span::Span;
 
+use crate::scope::renders;
+
 dylint_linting::declare_lint! {
     /// view が wire protocol を直接使うと、状態・サービス層の境界を飛び越える。
     pub BOUNDARY_NO_RAW_RPC_IN_VIEW,
@@ -115,6 +117,9 @@ fn emit(cx: &LateContext<'_>, span: Span, name: &str) {
 
 /// 現在の式・型が `view/` 配下の file にあるか。
 fn in_view(cx: &LateContext<'_>, span: Span) -> bool {
+    if !renders(cx) {
+        return false;
+    }
     let filename = cx.sess().source_map().span_to_filename(span);
     filename
         .prefer_local_unconditionally()
