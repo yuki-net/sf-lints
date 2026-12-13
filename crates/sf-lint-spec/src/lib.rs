@@ -94,6 +94,7 @@ impl Role {
                 SfWorkspace,
                 UiKit,
                 ClientState,
+                SfClient,
                 Models,
                 Protocol,
                 ExtensionContract,
@@ -106,12 +107,19 @@ impl Role {
                 SfClient,
                 ExtensionContract,
             ],
-            DesktopPersistence => &[DesktopPersistence, ClientState, SfWorkspace, Models],
+            DesktopPersistence => &[
+                DesktopPersistence,
+                ClientState,
+                SfClient,
+                SfWorkspace,
+                Models,
+            ],
             DesktopEntry => &[
                 DesktopEntry,
                 SfAppExtensions,
                 Ui,
                 ClientState,
+                SfClient,
                 SfWorkspace,
                 UiKit,
                 DesktopPersistence,
@@ -131,6 +139,7 @@ impl Role {
                 SfAppExtensions,
                 Ui,
                 ClientState,
+                SfClient,
                 SfWorkspace,
                 UiKit,
                 Models,
@@ -149,6 +158,7 @@ impl Role {
                 SfClient,
                 ExtensionContract,
             ],
+            // GPUI 非依存の Client 基盤。`ClientState` を許可している層は同じ理由で参照できる。
             SfClient => &[SfClient, Models, Protocol],
             UiKit => &[UiKit, Models, Protocol],
             SfWorkspace => &[
@@ -377,6 +387,32 @@ mod tests {
             assert!(role_of_crate(name).is_some(), "{name}");
             assert!(!FEATURE_CRATES.contains(name), "{name}");
         }
+    }
+
+    #[test]
+    fn client_layers_can_reference_the_client_foundation() {
+        // `sf-app-core`（SfClient）は GPUI 非依存の Client 基盤。シェルから `client_state` を
+        // 出したため、画面・永続化・組み立ての層は `sf-app-shell` 経由ではなく直接参照する。
+        for role in [
+            Role::Ui,
+            Role::DesktopPersistence,
+            Role::DesktopEntry,
+            Role::SfAppExtensions,
+            Role::SfWorkspace,
+            Role::WebEntry,
+        ] {
+            assert!(
+                role.allowed_dependencies().contains(&Role::SfClient),
+                "{role:?}"
+            );
+        }
+        // Host と共通型は Client 基盤へ依存しない。
+        assert!(!Role::Host.allowed_dependencies().contains(&Role::SfClient));
+        assert!(
+            !Role::Models
+                .allowed_dependencies()
+                .contains(&Role::SfClient)
+        );
     }
 
     #[test]
