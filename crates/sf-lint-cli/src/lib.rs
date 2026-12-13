@@ -4,6 +4,7 @@
 //! `docs/rules/<rule_id>.md` と 1 対 1 で対応させる。対応は
 //! `tests/catalog.rs` が検査する。ルールを足すときは両方を同じ変更で足す。
 
+mod manifest;
 mod report;
 mod rules;
 mod workspace;

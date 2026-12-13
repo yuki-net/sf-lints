@@ -3,12 +3,19 @@
 //! 1 ルール 1 ファイル。file 名・`ID`・`docs/rules/<ID>.md` の 3 つを揃える。
 //! 揃っているかは `tests/catalog.rs` が検査する。
 
+mod boundary_layer_dependency;
 mod common_max_file_lines;
 mod common_no_deep_super;
+mod common_no_duplicate_type_name;
+mod common_no_external_path_module;
 mod common_no_orphan_file_dir;
+mod common_no_prohibited_comment;
 mod feature_no_cross_use;
+mod lex;
+mod protocol_no_language_data;
 mod protocol_no_upstream;
 mod state_no_gpui_import;
+mod ui_desktop_layout_contract;
 mod util;
 mod view_no_direct_io;
 
@@ -56,12 +63,18 @@ pub trait Rule: Sync {
 }
 
 static RULES: &[&dyn Rule] = &[
+    &boundary_layer_dependency::RULE,
     &common_max_file_lines::RULE,
     &common_no_deep_super::RULE,
+    &common_no_duplicate_type_name::RULE,
+    &common_no_external_path_module::RULE,
     &common_no_orphan_file_dir::RULE,
+    &common_no_prohibited_comment::RULE,
     &feature_no_cross_use::RULE,
+    &protocol_no_language_data::RULE,
     &protocol_no_upstream::RULE,
     &state_no_gpui_import::RULE,
+    &ui_desktop_layout_contract::RULE,
     &view_no_direct_io::RULE,
 ];
 
@@ -71,12 +84,18 @@ pub fn rules() -> &'static [&'static dyn Rule] {
 
 pub fn rule_ids() -> &'static [&'static str] {
     &[
+        boundary_layer_dependency::ID,
         common_max_file_lines::ID,
         common_no_deep_super::ID,
+        common_no_duplicate_type_name::ID,
+        common_no_external_path_module::ID,
         common_no_orphan_file_dir::ID,
+        common_no_prohibited_comment::ID,
         feature_no_cross_use::ID,
+        protocol_no_language_data::ID,
         protocol_no_upstream::ID,
         state_no_gpui_import::ID,
+        ui_desktop_layout_contract::ID,
         view_no_direct_io::ID,
     ]
 }

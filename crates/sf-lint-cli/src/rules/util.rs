@@ -11,6 +11,10 @@ pub fn under(path: &str, directory: &str) -> bool {
             .is_some_and(|rest| rest.starts_with('/'))
 }
 
+pub fn is_rust(path: &str) -> bool {
+    path.ends_with(".rs")
+}
+
 /// path のいずれかの要素が `name` と完全一致するか。
 pub fn has_directory(path: &str, name: &str) -> bool {
     path.split('/').any(|part| part == name)

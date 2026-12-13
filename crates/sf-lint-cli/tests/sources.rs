@@ -1,0 +1,107 @@
+//! リポジトリ全体のコードを読むルール（`#[path]`・同名公開型・コメント）。
+
+#![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
+
+mod support;
+
+use support::{diagnostics, hits, manifest};
+
+#[test]
+fn external_path_modules_are_flagged_including_tools() {
+    let external = "#[path = \"../../../tools/devtools/mod.rs\"]\nmod devtools;\n";
+    let found = diagnostics(&[
+        ("crates/sf-app/src/ui/lib.rs", external),
+        ("tools/helper/src/lib.rs", external),
+        (
+            "crates/sf-app/src/lib.rs",
+            "#[path = \"web_host/state.rs\"]\nmod web_host;\n",
+        ),
+    ]);
+    let paths = hits(&found, "common_no_external_path_module")
+        .iter()
+        .map(|diagnostic| diagnostic.path.as_str())
+        .collect::<Vec<_>>();
+    assert_eq!(
+        paths,
+        ["crates/sf-app/src/ui/lib.rs", "tools/helper/src/lib.rs"]
+    );
+}
+
+fn duplicates(files: &[(&str, &str)]) -> usize {
+    hits(&diagnostics(files), "common_no_duplicate_type_name").len()
+}
+
+fn two_crates(first: &str, second: &str) -> usize {
+    duplicates(&[
+        (
+            "external-extensions/alpha/contract/Cargo.toml",
+            &manifest("alpha-contract", &[]),
+        ),
+        (
+            "external-extensions/beta/contract/Cargo.toml",
+            &manifest("beta-contract", &[]),
+        ),
+        ("external-extensions/alpha/contract/src/lib.rs", first),
+        ("external-extensions/beta/contract/src/lib.rs", second),
+    ])
+}
+
+#[test]
+fn public_types_must_be_unique_across_packages() {
+    let shared = "pub struct Shared;\n";
+    assert_eq!(two_crates(shared, "pub struct Other;\n"), 0);
+    assert_eq!(two_crates(shared, shared), 1);
+    assert_eq!(
+        two_crates(shared, "mod inner {\n    pub enum Shared {}\n}\n"),
+        1
+    );
+    assert_eq!(
+        two_crates(shared, "mod inner {\n    pub(crate) struct Shared;\n}\n"),
+        0
+    );
+}
+
+#[test]
+fn consolidated_crates_are_scoped_by_module() {
+    let count = |second: &str| {
+        duplicates(&[
+            (
+                "crates/sf-protocol/Cargo.toml",
+                &manifest("sf-protocol", &[]),
+            ),
+            ("crates/sf-protocol/src/terminal.rs", "pub struct Shared;\n"),
+            ("crates/sf-protocol/src/document.rs", second),
+        ])
+    };
+    assert_eq!(count("pub struct Shared;\n"), 1);
+    assert_eq!(count("pub struct Other;\n"), 0);
+}
+
+#[test]
+fn prohibited_comments_are_flagged_across_languages() {
+    // このテスト自身が検査されても違反にならないように、記号は実行時に組み立てる。
+    let slash = "/".repeat(2);
+    let script = "x = 1\n# TODO: 直す\n";
+    let rust = format!("fn main() {{}}\n{slash} 値を返す。\n{slash} let old = 1;\n");
+    let web = format!("{slash} eslint-disable-next-line\nlet x = 1; {slash} あとで対応する\n");
+    let skipped = format!("{slash} TODO: 外部\n");
+    let found = diagnostics(&[
+        ("tools/sub/bad.py", script),
+        ("crates/sf-editor/src/lib.rs", &rust),
+        ("web/main.ts", &web),
+        ("vendor/skip.rs", &skipped),
+        ("web/dist/bundle.js", &skipped),
+    ]);
+    let positions = hits(&found, "common_no_prohibited_comment")
+        .iter()
+        .map(|diagnostic| (diagnostic.path.as_str(), diagnostic.line))
+        .collect::<Vec<_>>();
+    assert_eq!(
+        positions,
+        [
+            ("crates/sf-editor/src/lib.rs", 3),
+            ("tools/sub/bad.py", 2),
+            ("web/main.ts", 2),
+        ]
+    );
+}
