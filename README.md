@@ -81,6 +81,14 @@ sf-dylint は `crates/sf-dylint/fixtures/<rule>/`（`<rule>` は kebab-case）�
 
 ## 使い方
 
+[Releases](https://github.com/yuki-net/sf-lints/releases) に Linux と Windows（x86_64）のビルド済みバイナリと `SHA256SUMS` を置く。
+
+```sh
+sf-lint-cli --root <snowfairy のルート>
+```
+
+ソースから動かす場合:
+
 ```sh
 cargo run --locked -p sf-lint-cli -- --root <snowfairy のルート>
 cargo run -p sf-lint-cli -- --list-rules
@@ -127,3 +135,8 @@ cargo dylint --git https://github.com/yuki-net/sf-lints --tag <タグ> --pattern
 - `dylint_linting` の版は、本体側の `cargo-dylint` / `dylint-link` の版と揃える（本体の `tools/ci/routes/dylint.py` の `VERSION` と一致させる）。
 - 本体からはタグで固定する。タグを上げるときは本体側の PR で参照先を更新する。
 - `v0.1.0` は再編前の構成（ルートが dylint ライブラリ）を指す。
+
+## リリース
+
+1. ルートの `Cargo.toml` の `[workspace.package].version` と `crates/sf-dylint/Cargo.toml` の `version` を上げる
+2. main にマージしてから `v<version>` のタグを push する。`release.yml` がバイナリを添付した Release を作る
