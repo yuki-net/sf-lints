@@ -71,7 +71,6 @@ jobs:
           repository: yuki-net/snowfairy
           ref: develop
           path: snowfairy
-          token: ${{ secrets.SNOWFAIRY_READ_TOKEN }}
           persist-credentials: false
 
       - name: Install stable toolchain
