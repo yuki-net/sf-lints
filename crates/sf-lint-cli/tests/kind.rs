@@ -222,5 +222,11 @@ fn host_runtime_must_use_standard_modules() {
         Some("host-infra"),
         &["lib.rs", "domain/mod.rs"],
     );
-    assert!(infra.is_empty());
+    assert_eq!(infra.len(), 1);
+    let transport = kind_hits(
+        "sf-host-web",
+        Some("host-transport"),
+        &["lib.rs", "domain/mod.rs"],
+    );
+    assert!(transport.is_empty());
 }
