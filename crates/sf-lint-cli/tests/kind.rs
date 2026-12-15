@@ -237,5 +237,5 @@ fn host_runtime_must_use_standard_modules() {
         Some("host-composition"),
         &["lib.rs", "domain/mod.rs"],
     );
-    assert!(composition.is_empty());
+    assert_eq!(composition.len(), 1);
 }

@@ -192,7 +192,11 @@ impl Kind {
     pub const fn enforces_module_shape(self) -> bool {
         matches!(
             self,
-            Self::Feature | Self::HostRuntime | Self::HostInfra | Self::HostTransport
+            Self::Feature
+                | Self::HostRuntime
+                | Self::HostInfra
+                | Self::HostTransport
+                | Self::HostComposition
         )
     }
 }
