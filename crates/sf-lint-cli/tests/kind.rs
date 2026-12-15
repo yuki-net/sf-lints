@@ -129,7 +129,10 @@ fn modules_reference_only_lower_layers() {
     let up = direction("model", "use crate::view::Row;\n");
     assert_eq!(up.len(), 1);
     assert!(up[0].0.contains("`model` から `view`"));
-    assert!(up[0].1.contains("port"));
+    assert!(up[0].1.contains("`model`"));
+
+    let service_up = direction("service", "use crate::view::Row;\n");
+    assert!(service_up[0].1.contains("model / port / service"));
 
     let siblings = direction("state", "fn f() { crate::adapter::open(); }\n");
     assert_eq!(siblings.len(), 1, "{siblings:?}");
@@ -228,5 +231,11 @@ fn host_runtime_must_use_standard_modules() {
         Some("host-transport"),
         &["lib.rs", "domain/mod.rs"],
     );
-    assert!(transport.is_empty());
+    assert_eq!(transport.len(), 1);
+    let composition = kind_hits(
+        "sf-host",
+        Some("host-composition"),
+        &["lib.rs", "domain/mod.rs"],
+    );
+    assert!(composition.is_empty());
 }

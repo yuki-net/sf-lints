@@ -190,7 +190,10 @@ impl Kind {
 
     /// 標準モジュールの形を強制する種別。適用する側は表を広げて増やす（例外リストは持たない）。
     pub const fn enforces_module_shape(self) -> bool {
-        matches!(self, Self::Feature | Self::HostRuntime | Self::HostInfra)
+        matches!(
+            self,
+            Self::Feature | Self::HostRuntime | Self::HostInfra | Self::HostTransport
+        )
     }
 }
 

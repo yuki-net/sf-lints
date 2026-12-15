@@ -53,17 +53,28 @@ impl Rule for ModuleDirection {
                         file.relative(),
                         line,
                         column,
-                        format!("`{own}` から `{used}` を参照している（{own} は {used} より下の層）"),
                         format!(
-                            "共有する型は `{}` 以下のモジュールへ移す。上の層の処理が必要なら port（trait）を介して注入する",
-                            lower_names(own_rank)
+                            "`{own}` から `{used}` を参照している（{own} は {used} より下の層）"
                         ),
+                        help(own, &used, own_rank),
                     ));
                 }
             }
         }
         diagnostics
     }
+}
+
+fn help(own: &str, used: &str, own_rank: u8) -> String {
+    let lower = lower_names(own_rank);
+    if lower.is_empty() {
+        return format!(
+            "`{own}` はどの層も参照できない。参照している `{used}` 側の型を `{own}` へ移すか、値を引数で受け取る"
+        );
+    }
+    format!(
+        "共有する型は `{lower} / {own}` のいずれかへ移す。上の層の処理が必要なら port（trait）を介して注入する"
+    )
 }
 
 fn lower_names(rank: u8) -> String {
