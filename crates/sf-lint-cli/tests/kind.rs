@@ -101,14 +101,7 @@ fn feature_crates_keep_the_standard_modules() {
     assert_eq!(bad.len(), 2, "{bad:?}");
     assert!(bad[0].1.contains("model / port / service"));
     // 標準形を強制しない種別（host など）は、今のモジュール構成のままでよい。
-    assert!(
-        kind_hits(
-            "sf-host",
-            Some("host-composition"),
-            &["lib.rs", "startup.rs"]
-        )
-        .is_empty()
-    );
+    assert!(kind_hits("sf-app-core", Some("app-core"), &["lib.rs", "startup.rs"]).is_empty());
 }
 
 fn direction(own: &str, source: &str) -> Vec<(String, String, usize)> {
@@ -144,12 +137,15 @@ fn modules_reference_only_lower_layers() {
 
 #[test]
 fn direction_is_not_checked_for_other_kinds_or_files_outside_the_modules() {
-    let host = manifest("sf-host", Some("host-composition"));
+    let host = manifest("sf-app-core", Some("app-core"));
     let none = run(
         "boundary_module_direction",
         &[
-            ("crates/sf-host/Cargo.toml", &host),
-            ("crates/sf-host/src/model/mod.rs", "use crate::view::A;\n"),
+            ("crates/sf-app-core/Cargo.toml", &host),
+            (
+                "crates/sf-app-core/src/model/mod.rs",
+                "use crate::view::A;\n",
+            ),
         ],
     );
     assert!(none.is_empty());
