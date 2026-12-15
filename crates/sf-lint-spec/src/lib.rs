@@ -3,6 +3,8 @@
 //! 各ルールは対象 crate をここから判定し、対象外の crate は読み飛ばす。ルールごとに
 //! crate 名の一覧を持たないので、crate を足すときに直すのはこのファイルだけになる。
 
+pub mod kind;
+
 /// crate の役割（依存方向の層）。
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum Role {

@@ -1,12 +1,10 @@
-//! crate の層の依存方向。
+//! crate 間の依存方向。
 //!
-//! 層は sf-lint-spec が `<領域>/<フォルダ名>` から決める。層を決められない crate は
-//! 依存を検査できないため、それ自体を違反にする。
+//! 種別は各 crate の `[package.metadata.snowfairy] kind` が宣言する（宣言の欠落や不正は
+//! `common_crate_kind` が報告する）。ここは種別と許可表だけを引き、crate 名の一覧は持たない。
 
 use regex::Regex;
-use sf_lint_spec::{
-    FEATURE_CRATES, HOST_CRATES, MODULE_LIMITED_DEPENDENCIES, Role, role_of_directory,
-};
+use sf_lint_spec::kind::Kind;
 
 use crate::rules::{CheckContext, Rule, lex, util};
 use crate::{CrateInfo, Diagnostic};
@@ -17,6 +15,8 @@ pub const ID: &str = "boundary_layer_dependency";
 const OS_DEPENDENCIES: &[&str] = &["windows", "raw-window-handle"];
 /// 画面を持たない層が依存してはいけない package。
 const CLIENT_DEPENDENCIES: &[&str] = &["gpui", "gpui-pre", "rfd"];
+/// launcher が契約 crate から参照してよい module。表示名・保存先だけを共有する。
+const LAUNCHER_CONTRACT_MODULE: &str = "app_identity";
 
 pub struct LayerDependency;
 
@@ -31,128 +31,136 @@ impl Rule for LayerDependency {
         let members = context.workspace.member_crates().collect::<Vec<_>>();
         let mut diagnostics = Vec::new();
         for krate in &members {
-            let Some(role) = role_of_directory(&krate.directory) else {
-                diagnostics.push(Diagnostic::new(
-                    ID,
-                    &krate.manifest_path,
-                    1,
-                    1,
-                    format!("未分類の workspace crate: {}", krate.directory),
-                    "sf-lint-spec に役割を登録する",
-                ));
+            let Some(kind) = krate.kind() else {
                 continue;
             };
             for dependency in &krate.dependencies {
                 let name = dependency.name.as_str();
-                let report = |message: String| {
-                    Diagnostic::new(
-                        ID,
-                        &krate.manifest_path,
-                        dependency.line,
-                        1,
-                        message,
-                        "依存を逆向きにせず、共有する契約を下の層へ移して参照させる",
-                    )
-                };
                 let Some(target) = members.iter().find(|member| member.name == name) else {
-                    if is_os_free(role) && OS_DEPENDENCIES.contains(&name) {
-                        diagnostics.push(report(format!(
-                            "{} -> {name}: Client 共通基盤の OS 固有依存",
-                            krate.name
-                        )));
-                    }
-                    if is_headless(role) && CLIENT_DEPENDENCIES.contains(&name) {
-                        diagnostics
-                            .push(report(format!("{} -> {name}: Client 固有依存", krate.name)));
-                    }
+                    diagnostics.extend(external(krate, kind, dependency.line, name));
                     continue;
                 };
-                // Host 側の crate は機能 crate に依存してよい。ただし client 側の feature を
-                // 引くと GPUI が Host に入るため、`default-features = false` を必須にする。
-                if HOST_CRATES.contains(&krate.name.as_str()) && FEATURE_CRATES.contains(&name) {
-                    if !dependency.disables_default_features {
-                        diagnostics.push(Diagnostic::new(
-                            ID,
-                            &krate.manifest_path,
-                            dependency.line,
-                            1,
-                            format!(
-                                "{} -> {name}: Host 側から機能 crate へは default-features = false が必須",
-                                krate.name
-                            ),
-                            "default-features = false, features = [\"host\"] で依存する",
+                let Some(target_kind) = target.kind() else {
+                    continue;
+                };
+                diagnostics.extend(feature_edge(krate, kind, target_kind, dependency, name));
+                if kind.allowed_dependencies().contains(&target_kind) {
+                    if kind == Kind::AppLauncher && target_kind == Kind::Contract {
+                        diagnostics.extend(module_references(
+                            context,
+                            krate,
+                            name,
+                            LAUNCHER_CONTRACT_MODULE,
                         ));
                     }
                     continue;
                 }
-                let Some(target_role) = role_of_directory(&target.directory) else {
-                    continue;
-                };
-                // 機能 crate は host 側の feature から Host の実装（infrastructure）を引く。
-                // 既定 feature に混ぜると client のビルドへ Host の実装が入るため、
-                // `optional = true` を必須にする。
-                if FEATURE_CRATES.contains(&krate.name.as_str())
-                    && target_role == Role::Infrastructure
-                {
-                    if !dependency.optional {
-                        diagnostics.push(Diagnostic::new(
-                            ID,
-                            &krate.manifest_path,
-                            dependency.line,
-                            1,
-                            format!(
-                                "{} -> {name}: 機能 crate から infrastructure へは optional = true が必須",
-                                krate.name
-                            ),
-                            "features の host だけで有効にする（optional = true）",
-                        ));
-                    }
-                    continue;
-                }
-                if role.allowed_dependencies().contains(&target_role) {
-                    continue;
-                }
-                let limited = MODULE_LIMITED_DEPENDENCIES
-                    .iter()
-                    .find(|(from, to, _)| *from == krate.name && *to == name);
-                match limited {
-                    Some((_, _, module)) => {
-                        diagnostics.extend(module_references(context, krate, name, module));
-                    }
-                    None => diagnostics.push(report(format!(
+                diagnostics.push(Diagnostic::new(
+                    ID,
+                    &krate.manifest_path,
+                    dependency.line,
+                    1,
+                    format!(
                         "{} -> {name}: {} から {} への禁止依存",
                         krate.name,
-                        role.name(),
-                        target_role.name()
-                    ))),
-                }
+                        kind.name(),
+                        target_kind.name()
+                    ),
+                    format!(
+                        "依存を逆向きにしない。共有する契約は contract へ下ろして参照させる（{} が依存できるのは {}）",
+                        kind.name(),
+                        allowed_names(kind)
+                    ),
+                ));
             }
         }
         diagnostics
     }
 }
 
-const fn is_os_free(role: Role) -> bool {
+fn allowed_names(kind: Kind) -> String {
+    kind.allowed_dependencies()
+        .iter()
+        .map(|allowed| allowed.name())
+        .collect::<Vec<_>>()
+        .join(" / ")
+}
+
+/// workspace 外の package への依存。画面や OS を持たない層へ持ち込ませない。
+fn external(krate: &CrateInfo, kind: Kind, line: usize, name: &str) -> Vec<Diagnostic> {
+    let mut found = Vec::new();
+    let report = |message: String| {
+        Diagnostic::new(
+            ID,
+            &krate.manifest_path,
+            line,
+            1,
+            message,
+            "その依存を使う層（app 側）へ処理を移し、この層は contract 経由で値だけを受け取る",
+        )
+    };
+    if is_os_free(kind) && OS_DEPENDENCIES.contains(&name) {
+        found.push(report(format!(
+            "{} -> {name}: Client 共通基盤の OS 固有依存",
+            krate.name
+        )));
+    }
+    if is_headless(kind) && CLIENT_DEPENDENCIES.contains(&name) {
+        found.push(report(format!("{} -> {name}: Client 固有依存", krate.name)));
+    }
+    found
+}
+
+/// 機能 crate をまたぐ辺の条件。client 側の feature を Host へ持ち込まない。
+fn feature_edge(
+    krate: &CrateInfo,
+    kind: Kind,
+    target: Kind,
+    dependency: &crate::Dependency,
+    name: &str,
+) -> Option<Diagnostic> {
+    if is_host(kind) && target == Kind::Feature && !dependency.disables_default_features {
+        return Some(Diagnostic::new(
+            ID,
+            &krate.manifest_path,
+            dependency.line,
+            1,
+            format!(
+                "{} -> {name}: Host 側から機能 crate へは default-features = false が必須",
+                krate.name
+            ),
+            "default-features = false, features = [\"host\"] で依存する",
+        ));
+    }
+    if kind == Kind::Feature && target == Kind::HostInfra && !dependency.optional {
+        return Some(Diagnostic::new(
+            ID,
+            &krate.manifest_path,
+            dependency.line,
+            1,
+            format!(
+                "{} -> {name}: 機能 crate から host-infra へは optional = true が必須",
+                krate.name
+            ),
+            "features の host だけで有効にする（optional = true）",
+        ));
+    }
+    None
+}
+
+const fn is_host(kind: Kind) -> bool {
     matches!(
-        role,
-        Role::SfWorkspace | Role::ClientState | Role::SfClient | Role::UiKit
+        kind,
+        Kind::HostRuntime | Kind::HostInfra | Kind::HostTransport | Kind::HostComposition
     )
 }
 
-const fn is_headless(role: Role) -> bool {
-    matches!(
-        role,
-        Role::Models
-            | Role::Protocol
-            | Role::SfClient
-            | Role::Application
-            | Role::Runtime
-            | Role::Infrastructure
-            | Role::Transport
-            | Role::Host
-            | Role::ClientState
-            | Role::DesktopPersistence
-    )
+const fn is_os_free(kind: Kind) -> bool {
+    matches!(kind, Kind::AppShell | Kind::AppCore | Kind::AppKit)
+}
+
+const fn is_headless(kind: Kind) -> bool {
+    is_host(kind) || matches!(kind, Kind::Contract | Kind::AppCore | Kind::ExtensionWorker)
 }
 
 /// 参照を限定した依存で、許可した module 以外を参照していないかを調べる。

@@ -4,10 +4,13 @@
 //! 揃っているかは `tests/catalog.rs` が検査する。
 
 mod boundary_layer_dependency;
+mod boundary_module_direction;
+mod common_crate_kind;
 mod common_max_file_lines;
 mod common_no_deep_super;
 mod common_no_duplicate_type_name;
 mod common_no_external_path_module;
+mod common_no_mechanical_split;
 mod common_no_orphan_file_dir;
 mod common_no_prohibited_comment;
 mod feature_no_cross_use;
@@ -64,10 +67,13 @@ pub trait Rule: Sync {
 
 static RULES: &[&dyn Rule] = &[
     &boundary_layer_dependency::RULE,
+    &boundary_module_direction::RULE,
+    &common_crate_kind::RULE,
     &common_max_file_lines::RULE,
     &common_no_deep_super::RULE,
     &common_no_duplicate_type_name::RULE,
     &common_no_external_path_module::RULE,
+    &common_no_mechanical_split::RULE,
     &common_no_orphan_file_dir::RULE,
     &common_no_prohibited_comment::RULE,
     &feature_no_cross_use::RULE,
@@ -85,10 +91,13 @@ pub fn rules() -> &'static [&'static dyn Rule] {
 pub fn rule_ids() -> &'static [&'static str] {
     &[
         boundary_layer_dependency::ID,
+        boundary_module_direction::ID,
+        common_crate_kind::ID,
         common_max_file_lines::ID,
         common_no_deep_super::ID,
         common_no_duplicate_type_name::ID,
         common_no_external_path_module::ID,
+        common_no_mechanical_split::ID,
         common_no_orphan_file_dir::ID,
         common_no_prohibited_comment::ID,
         feature_no_cross_use::ID,

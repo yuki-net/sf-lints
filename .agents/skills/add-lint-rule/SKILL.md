@@ -22,7 +22,7 @@ sf-lints に Python は持ち込まない。実装は Rust の `sf-lint-cli`（s
 
 ## 2. 対象 crate を決める
 
-対象 crate は `crates/sf-lint-spec/src/lib.rs` から引く。ルールの中に crate 名の一覧を書かない。
+新しいルールは、各 crate が `Cargo.toml` で宣言する種別（`[package.metadata.snowfairy] kind`）を `crates/sf-lint-spec/src/kind.rs` の `Kind` から引く。ルールの中にも `sf-lint-spec` にも crate 名の一覧を足さない。種別ごとの依存の許可表と標準モジュールの順位もこのファイルだけが持つ。次の表のうち `Role` を使うものは、種別へ移行するまで残る旧い入口。
 
 | 使うもの | 用途 |
 | --- | --- |
@@ -82,6 +82,9 @@ ID は `<対象>_<禁止すること>` の snake_case にする。同じ対象�
 - [ ] ID が接頭辞の規約に沿い、file 名・`ID`・文書名が一致する
 - [ ] `docs/rules/<id>.md` を `## What it does` / `## Why` / `## Bad` / `## How to fix` の順で書いた
 - [ ] 違反ケースと準拠ケースの両方がある（違反ケースが無いルールは入れない）
+- [ ] 違反の出力に直し方（help）がある。help には、何をどこへ移すか・どの語彙から選ぶかまで書く
+- [ ] 対象になる path と対象外の path を、テストで対にして固定した
+- [ ] 例外ファイル・allowlist を足していない（適用する種別を広げて導入する）
 - [ ] `README.md` のルール一覧に足した
 - [ ] ルートで `cargo fmt --all -- --check`・`cargo clippy --locked --all-targets -- -D warnings`・`cargo test --locked` が通る
 - [ ] `crates/sf-dylint` で同じ 3 つが通る
