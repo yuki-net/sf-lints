@@ -67,7 +67,7 @@ impl Rule for LayerDependency {
                         target_kind.name()
                     ),
                     format!(
-                        "依存を逆向きにしない。共有する契約は contract へ下ろして参照させる（{} が依存できるのは {}）",
+                        "種別を書き換えて通さない。共有する契約は contract へ下ろし、束ねる部分は組み立て側の crate へ置く（{} が依存できるのは {}）",
                         kind.name(),
                         allowed_names(kind)
                     ),

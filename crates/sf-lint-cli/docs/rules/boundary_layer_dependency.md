@@ -31,6 +31,8 @@ sf-terminal = { path = "../sf-terminal" }
 ## How to fix
 
 - 依存を逆向きにせず、共有する契約を下の層（contract）へ移して参照させる。出力の help に、その種別が依存できる種別を列挙する。
+- 種別を書き換えて通さない。違反は、1 つの crate に責務が 2 つ同居した印であることが多い。束ねる部分（worker や機能 crate をまとめて動かす処理）は組み立て側（`host-composition` など）へ置く。
+- 新しい crate に分けるのは、その部分に別の利用者がいるか、依存してよい範囲が違うときだけにする。
 - Host 側の crate から機能 crate を参照するときは `default-features = false, features = ["host"]` で依存する。
 - 機能 crate が Host 側の実装を参照するときは `optional = true` にして、`host` feature だけで有効にする。
 - 例外ファイルは持たない。依存方向そのものを直す。
