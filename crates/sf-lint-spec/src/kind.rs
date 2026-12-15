@@ -198,6 +198,7 @@ impl Kind {
                 | Self::HostTransport
                 | Self::HostComposition
                 | Self::Client
+                | Self::AppCore
         )
     }
 }
