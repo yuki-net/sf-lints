@@ -173,3 +173,17 @@ fn purity_allows_io_types_outside_view() {
         1
     );
 }
+
+#[test]
+fn purity_allows_net_value_types_but_not_sockets() {
+    let value = "use std::net::{IpAddr, SocketAddr};\n";
+    let socket = "use std::net::TcpListener;\n";
+    assert_eq!(
+        count(PURITY, "sf-editor", "feature", "model/a.rs", value),
+        0
+    );
+    assert_eq!(
+        count(PURITY, "sf-editor", "feature", "model/a.rs", socket),
+        1
+    );
+}

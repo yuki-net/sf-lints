@@ -8,7 +8,7 @@
 
 | モジュール | GPUI | 直接 I/O |
 | --- | --- | --- |
-| `model` / `port` / `service` / `state` | 禁止 | `fs` / `net` / `process` を禁止 |
+| `model` / `port` / `service` / `state` | 禁止 | `fs` / `net` / `process` を禁止（`std::net` のアドレス値の型は可） |
 | `adapter` | 禁止 | 可 |
 | `view` | 可 | `fs` / `net` / `process` / `io` を禁止 |
 

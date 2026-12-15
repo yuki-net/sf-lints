@@ -20,6 +20,17 @@ const RESOURCE_ROOTS: &[&str] = &[
     "tokio::process",
 ];
 
+/// `std::net` の中でも I/O を伴わない値の型。
+const NET_VALUE_TYPES: &[&str] = &[
+    "IpAddr",
+    "Ipv4Addr",
+    "Ipv6Addr",
+    "SocketAddr",
+    "SocketAddrV4",
+    "SocketAddrV6",
+    "AddrParseError",
+];
+
 const STREAM_ROOTS: &[&str] = &["std::io", "tokio::io"];
 
 /// `std::*` / `tokio::*` の glob import で持ち込まれる I/O の名前。
@@ -146,7 +157,11 @@ fn io_diagnostics(path: &str, syntax: &syn::File, module: &str, level: IoLevel) 
     let mut matcher = util::Matcher::new(|parts: &[(String, proc_macro2::Span)]| {
         let prefix = util::prefix_of(parts);
         if is_io_root(&prefix, level) {
-            return true;
+            let is_value = prefix == "std::net"
+                && parts
+                    .last()
+                    .is_some_and(|(name, _)| NET_VALUE_TYPES.contains(&name.as_str()));
+            return !is_value;
         }
         let name = parts[0].0.as_str();
         (std_glob || tokio_glob) && is_io_name(name, level)
