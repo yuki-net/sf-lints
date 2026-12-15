@@ -9,8 +9,27 @@ use support::{diagnostics, hits};
 const EDITOR_VIEW: &str = "crates/sf-editor/src/view/example.rs";
 const WORKSPACE: &str = "crates/sf-workspace/src/layout.rs";
 
+/// `crates/<name>/...` の crate を、機能 crate だけ `feature` 種別で宣言した manifest にする。
+fn manifest_of(path: &str) -> Option<(String, String)> {
+    let name = path.strip_prefix("crates/")?.split('/').next()?;
+    let kind = if matches!(name, "sf-editor" | "sf-terminal" | "sf-files") {
+        "\n[package.metadata.snowfairy]\nkind = \"feature\"\n"
+    } else {
+        ""
+    };
+    Some((
+        format!("crates/{name}/Cargo.toml"),
+        format!("[package]\nname = \"{name}\"\n{kind}"),
+    ))
+}
+
 fn messages(path: &str, source: &str) -> String {
-    let found = diagnostics(&[(path, source)]);
+    let manifest = manifest_of(path);
+    let mut files = vec![(path, source)];
+    if let Some((manifest_path, text)) = &manifest {
+        files.push((manifest_path.as_str(), text.as_str()));
+    }
+    let found = diagnostics(&files);
     hits(&found, "ui_desktop_layout_contract")
         .iter()
         .map(|diagnostic| diagnostic.message.as_str())

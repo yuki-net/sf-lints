@@ -1,6 +1,6 @@
 //! ビルトイン機能クレート同士の直接参照禁止。
 
-use sf_lint_spec::FEATURE_CRATES;
+use sf_lint_spec::kind::Kind;
 
 use crate::Diagnostic;
 use crate::rules::{CheckContext, Rule, util};
@@ -18,22 +18,23 @@ impl Rule for FeatureNoCrossUse {
 
     fn check(&self, context: &CheckContext<'_>) -> Vec<Diagnostic> {
         let mut diagnostics = Vec::new();
-        for name in FEATURE_CRATES {
-            let directory = &format!("crates/{name}");
-            let siblings = FEATURE_CRATES
+        let features = context
+            .workspace
+            .member_crates()
+            .filter(|krate| krate.kind() == Some(Kind::Feature))
+            .collect::<Vec<_>>();
+        for krate in &features {
+            let name = krate.name.as_str();
+            let directory = &krate.directory;
+            let siblings = features
                 .iter()
+                .map(|other| other.name.as_str())
                 .filter(|other| *other != name)
-                .copied()
                 .collect::<Vec<_>>();
             let sibling_idents = siblings
                 .iter()
                 .map(|other| other.replace('-', "_"))
                 .collect::<Vec<_>>();
-            if let Some(krate) = context
-                .workspace
-                .crates()
-                .iter()
-                .find(|krate| krate.directory == *directory)
             {
                 for dependency in &krate.dependencies {
                     if siblings.contains(&dependency.name.as_str()) {
@@ -46,7 +47,7 @@ impl Rule for FeatureNoCrossUse {
                                 "機能クレート `{name}` が別の機能クレート `{}` に依存している",
                                 dependency.name
                             ),
-                            "機能間の連携は `sf-workspace` または `sf-protocol` のイベント・型を経由する",
+                            "機能間の連携は contract 種別の crate のイベント・型を経由する",
                         ));
                     }
                 }
@@ -68,8 +69,10 @@ impl Rule for FeatureNoCrossUse {
                         file.relative(),
                         line,
                         column,
-                        format!("機能クレート `{name}` が別の機能クレートの `{path}` を直接使っている"),
-                        "機能間の連携は `sf-workspace` または `sf-protocol` のイベント・型を経由する",
+                        format!(
+                            "機能クレート `{name}` が別の機能クレートの `{path}` を直接使っている"
+                        ),
+                        "機能間の連携は contract 種別の crate のイベント・型を経由する",
                     ));
                 }
             }

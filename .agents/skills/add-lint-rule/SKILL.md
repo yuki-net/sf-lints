@@ -22,20 +22,21 @@ sf-lints に Python は持ち込まない。実装は Rust の `sf-lint-cli`（s
 
 ## 2. 対象 crate を決める
 
-新しいルールは、各 crate が `Cargo.toml` で宣言する種別（`[package.metadata.snowfairy] kind`）を `crates/sf-lint-spec/src/kind.rs` の `Kind` から引く。ルールの中にも `sf-lint-spec` にも crate 名の一覧を足さない。種別ごとの依存の許可表と標準モジュールの順位もこのファイルだけが持つ。次の表のうち `Role` を使うものは、種別へ移行するまで残る旧い入口。
+新しいルールは、各 crate が `Cargo.toml` で宣言する種別（`[package.metadata.snowfairy] kind`）を `crates/sf-lint-spec/src/kind.rs` の `Kind` から引く。ルールの中にも `sf-lint-spec` にも crate 名の一覧を足さない。種別ごとの依存の許可表と標準モジュールの順位もこのファイルだけが持つ。
 
 | 使うもの | 用途 |
 | --- | --- |
-| `CRATES`・`Role` | `crates/sf-*` の役割で絞る |
-| `EXTENSION_ROLES` | `external-extensions/<機能>-<役割>` を役割で絞る |
-| `role_of_directory` | manifest や path から役割を引く（`sf-lint-cli`） |
-| `role_of_crate` | 解析中の crate 名から役割を引く（`sf-dylint`） |
-| `FEATURE_CRATES`・`CONTRACT_CRATES` | 機能 crate・契約 crate を対象にする |
+| `Kind`・`Kind::allowed_dependencies` | crate の種別と、依存してよい種別 |
+| `Kind::renders` | 画面を描画し得る種別（GPUI を許す種別） |
+| `Kind::scopes_type_names_by_module` | 同名の型を module 単位で検査する種別 |
+| `STANDARD_MODULES`・`module_rank` | 標準モジュールと順位 |
+| `module_purity` | 標準モジュールごとの GPUI・直接 I/O の禁止 |
+| `declared_kind_name` | `Cargo.toml` の本文から種別を読む（`sf-dylint`） |
+| `SourceTree::crate_of` | path から crate と種別を引く（`sf-lint-cli`） |
 
 - 対象外の crate は、ルールの先頭で読み飛ばす。
 - 必要な分類が無ければ、ルール側ではなく `sf-lint-spec` に足してテストする。
-- 役割が未登録の crate は、`sf-dylint` では対象のまま扱う（UI テストの fixture は未登録の crate 名でコンパイルされる）。`crates/sf-dylint/src/scope.rs` の書き方に合わせる。
-- Snowfairy 側で crate が増えていないか、`ls <snowfairy>/crates <snowfairy>/external-extensions` と `CRATES` を突き合わせる。
+- 種別が未宣言の crate は、`sf-dylint` では対象のまま扱う（UI テストの fixture は種別を宣言しない）。`crates/sf-dylint/src/scope.rs` の書き方に合わせる。
 
 ## 3. 名前を決める
 

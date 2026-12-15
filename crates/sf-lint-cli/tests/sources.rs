@@ -67,7 +67,10 @@ fn consolidated_crates_are_scoped_by_module() {
         duplicates(&[
             (
                 "crates/sf-protocol/Cargo.toml",
-                &manifest("sf-protocol", &[]),
+                &format!(
+                    "{}\n[package.metadata.snowfairy]\nkind = \"contract\"\n",
+                    manifest("sf-protocol", &[])
+                ),
             ),
             ("crates/sf-protocol/src/terminal.rs", "pub struct Shared;\n"),
             ("crates/sf-protocol/src/document.rs", second),

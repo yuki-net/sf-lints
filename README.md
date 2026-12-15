@@ -7,7 +7,7 @@ SnowFairy 本体（`yuki-net/snowfairy`）専用の lint 集。本体からは�
 ```
 Cargo.toml                    # stable の workspace
 crates/
-  sf-lint-spec/               # Snowfairy の crate の役割定義（UI / State / Feature / Protocol など）
+  sf-lint-spec/               # crate の種別と標準モジュールの表（crate 名の一覧は持たない）
   sf-lint-cli/                # 型解決が不要な検査の CLI（stable）
     src/rules/<rule_id>.rs    # 1 ルール 1 ファイル。file 名と ID を揃える
     tests/catalog.rs          # 実装と理由カタログの 1 対 1 整合
@@ -47,12 +47,10 @@ crate の種別は各 crate の `Cargo.toml`（`[package.metadata.snowfairy] kin
 | [`common_no_prohibited_comment`](crates/sf-lint-cli/docs/rules/common_no_prohibited_comment.md) | 追跡できないメモ・先送りの言い回し・コメントアウト |
 | [`feature_no_cross_use`](crates/sf-lint-cli/docs/rules/feature_no_cross_use.md) | 機能 crate 同士の直接参照 |
 | [`protocol_no_language_data`](crates/sf-lint-cli/docs/rules/protocol_no_language_data.md) | 共通型の crate の言語データ |
-| [`protocol_no_upstream`](crates/sf-lint-cli/docs/rules/protocol_no_upstream.md) | 契約 crate から上位 crate への依存 |
-| [`state_no_gpui_import`](crates/sf-lint-cli/docs/rules/state_no_gpui_import.md) | `state` 層の GPUI 依存 |
-| [`view_no_direct_io`](crates/sf-lint-cli/docs/rules/view_no_direct_io.md) | view 層の直接 I/O |
 | [`ui_desktop_layout_contract`](crates/sf-lint-cli/docs/rules/ui_desktop_layout_contract.md) | 廃止した Layout API と Feature からの内部依存 |
 | [`boundary_layer_dependency`](crates/sf-lint-cli/docs/rules/boundary_layer_dependency.md) | crate の種別ごとの依存方向 |
 | [`boundary_module_direction`](crates/sf-lint-cli/docs/rules/boundary_module_direction.md) | crate 内の標準モジュールの参照方向 |
+| [`boundary_module_purity`](crates/sf-lint-cli/docs/rules/boundary_module_purity.md) | 標準モジュールごとの GPUI・直接 I/O の禁止 |
 
 違反は `path:line:column: error[arch::<rule_id>]` で出る。例外リストは持たない。
 

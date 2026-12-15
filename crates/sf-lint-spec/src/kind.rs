@@ -151,6 +151,28 @@ impl Kind {
         )
     }
 
+    /// 画面を描画し得る種別。それ以外は GPUI への依存を禁じる。
+    pub const fn renders(self) -> bool {
+        matches!(
+            self,
+            Self::Feature
+                | Self::AppKit
+                | Self::AppShell
+                | Self::AppWorkbench
+                | Self::AppLauncher
+                | Self::AppEntry
+        )
+    }
+
+    /// 同名の公開型を module 単位で検査する種別。複数の crate を module へ統合した crate は、
+    /// 統合前の crate 境界と同じ安全網を module 境界で保つ。
+    pub const fn scopes_type_names_by_module(self) -> bool {
+        matches!(
+            self,
+            Self::Contract | Self::Feature | Self::AppShell | Self::AppWorkbench
+        )
+    }
+
     /// 標準モジュールの形を強制する種別。適用する側は表を広げて増やす（例外リストは持たない）。
     pub const fn enforces_module_shape(self) -> bool {
         matches!(self, Self::Feature)
@@ -178,6 +200,57 @@ pub const STANDARD_MODULES: &[(&str, u8)] = &[
 
 /// `src/` 直下に置いてよい標準モジュール以外のもの（crate の入口と Cargo の規約）。
 pub const ROOT_ENTRIES: &[&str] = &["lib", "main", "bin", "tests", "test_support"];
+
+/// 標準モジュールが直接触ってはいけないもの。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Purity {
+    /// GPUI（描画ライブラリ）。
+    pub gpui: bool,
+    pub io: IoLevel,
+}
+
+/// 直接 I/O の禁止の強さ。
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
+pub enum IoLevel {
+    /// 制約なし。
+    Allowed,
+    /// ファイル・プロセス・ネットワーク（`fs` / `net` / `process`）。`std::io` の型や trait は使える。
+    Resources,
+    /// `std::io` も含む。標準入出力を含め、描画スレッドで触れるものを全て禁じる。
+    All,
+}
+
+/// 標準モジュールごとの禁止事項。表にない名前は制約なし。
+pub fn module_purity(name: &str) -> Option<Purity> {
+    let (gpui, io) = match name {
+        "model" | "port" | "service" | "state" => (true, IoLevel::Resources),
+        "adapter" => (true, IoLevel::Allowed),
+        "view" => (false, IoLevel::All),
+        _ => return None,
+    };
+    Some(Purity { gpui, io })
+}
+
+/// `Cargo.toml` の本文から `[package.metadata.snowfairy] kind` の値を取り出す。
+/// 解析ライブラリを持たない nightly 側（sf-dylint）も同じ宣言を読めるようにする。
+pub fn declared_kind_name(manifest: &str) -> Option<&str> {
+    let mut inside = false;
+    for line in manifest.lines() {
+        let line = line.trim();
+        if line.starts_with('[') {
+            inside = line == "[package.metadata.snowfairy]";
+            continue;
+        }
+        if !inside {
+            continue;
+        }
+        let (key, value) = line.split_once('=')?;
+        if key.trim() == "kind" {
+            return value.trim().trim_matches('"').split('"').next();
+        }
+    }
+    None
+}
 
 pub fn module_rank(name: &str) -> Option<u8> {
     STANDARD_MODULES
@@ -282,6 +355,23 @@ mod tests {
         ] {
             assert!(!is_mechanical_name(name), "{name}");
         }
+    }
+
+    #[test]
+    fn declared_kind_is_read_from_the_metadata_table() {
+        let text = "[package]\nname = \"x\"\n\n[package.metadata.snowfairy]\nkind = \"feature\"\n";
+        assert_eq!(declared_kind_name(text), Some("feature"));
+        assert_eq!(declared_kind_name("[package]\nname = \"x\"\n"), None);
+        assert_eq!(declared_kind_name("[other]\nkind = \"feature\"\n"), None);
+    }
+
+    #[test]
+    fn renders_matches_the_app_side_and_features() {
+        assert!(Kind::Feature.renders());
+        assert!(Kind::AppEntry.renders());
+        assert!(!Kind::Contract.renders());
+        assert!(!Kind::AppCore.renders());
+        assert!(!Kind::HostComposition.renders());
     }
 
     #[test]

@@ -214,6 +214,14 @@ impl SourceTree {
         })
     }
 
+    /// `path` を含む crate。入れ子なら最も内側。
+    pub fn crate_of(&self, path: &str) -> Option<&CrateInfo> {
+        self.crates
+            .iter()
+            .filter(|krate| !krate.directory.is_empty() && krate.contains(path))
+            .max_by_key(|krate| krate.directory.len())
+    }
+
     /// `path` を含む crate の `(ディレクトリ, package 名)`。
     pub fn package_of(&self, path: &str) -> Option<(&str, &str)> {
         let mut directory = path;

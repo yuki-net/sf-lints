@@ -36,6 +36,35 @@ jobs:
       - name: Test
         run: cargo test --locked
 
+  # 次に上げる版の検証用。snowfairy は固定した版で lint を使うため、この job が落ちても
+  # snowfairy 側はすぐには壊れない。違反は snowfairy 側の対応 PR で潰し、0 件になってから
+  # release する（release.yml の snowfairy-gate が止める）。
+  snowfairy-next-version:
+    name: snowfairy develop (next-version check)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    continue-on-error: true
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - uses: actions/checkout@v4
+        with:
+          repository: yuki-net/snowfairy
+          ref: develop
+          path: snowfairy
+          token: ${{ secrets.SNOWFAIRY_READ_TOKEN }}
+          persist-credentials: false
+
+      - name: Install stable toolchain
+        run: rustup toolchain install stable --profile minimal && rustup default stable
+
+      - uses: Swatinem/rust-cache@v2
+
+      - name: Check snowfairy develop with this version
+        run: cargo run --locked -q -p sf-lint-cli -- --root snowfairy
+
   dylint:
     name: dylint (nightly)
     runs-on: ubuntu-latest

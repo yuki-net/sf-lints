@@ -4,7 +4,7 @@ use std::collections::BTreeSet;
 use std::sync::LazyLock;
 
 use regex::Regex;
-use sf_lint_spec::COMMON_TYPE_CRATE;
+use sf_lint_spec::kind::Kind;
 
 use crate::Diagnostic;
 use crate::rules::{CheckContext, Rule, lex, util};
@@ -42,13 +42,19 @@ impl Rule for NoLanguageData {
     }
 
     fn check(&self, context: &CheckContext<'_>) -> Vec<Diagnostic> {
-        let directory = format!("crates/{COMMON_TYPE_CRATE}");
         let mut diagnostics = Vec::new();
         for file in context.workspace.code_files() {
             let path = file.relative();
-            if !util::is_rust(path) || !util::under(path, &directory) {
+            if !util::is_rust(path) {
                 continue;
             }
+            let Some(krate) = context.workspace.crate_of(path) else {
+                continue;
+            };
+            if krate.kind() != Some(Kind::Contract) {
+                continue;
+            }
+            let crate_name = krate.name.as_str();
             let text = lex::without_comments(file.text());
             let report = |message: &str| {
                 Diagnostic::new(
@@ -56,8 +62,8 @@ impl Rule for NoLanguageData {
                     path,
                     1,
                     1,
-                    format!("{COMMON_TYPE_CRATE} は{message}"),
-                    "文言は sf-ui-kit が所有する。共通型は呼び出し側が渡すデータだけを検証する",
+                    format!("{crate_name} は{message}"),
+                    "文言は app-kit 種別の crate が所有する。共通型は呼び出し側が渡すデータだけを検証する",
                 )
             };
             if LANGUAGE_RESOURCE.is_match(&text) {

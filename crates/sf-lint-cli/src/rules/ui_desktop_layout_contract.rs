@@ -6,7 +6,7 @@ use std::collections::BTreeSet;
 use std::sync::LazyLock;
 
 use regex::Regex;
-use sf_lint_spec::FEATURE_CRATES;
+use sf_lint_spec::kind::Kind;
 
 use crate::rules::{CheckContext, Rule, lex, util};
 use crate::{Diagnostic, SourceFile};
@@ -95,12 +95,12 @@ impl Rule for DesktopLayoutContract {
                         .iter()
                         .any(|directory| util::under(file.relative(), directory))
             })
-            .flat_map(check_file)
+            .flat_map(|file| check_file(context, file))
             .collect()
     }
 }
 
-fn check_file(file: &SourceFile) -> Vec<Diagnostic> {
+fn check_file(context: &CheckContext<'_>, file: &SourceFile) -> Vec<Diagnostic> {
     let path = file.relative();
     let code = lex::code_only(file.text());
     let identifiers = IDENTIFIER
@@ -109,7 +109,7 @@ fn check_file(file: &SourceFile) -> Vec<Diagnostic> {
         .collect::<BTreeSet<_>>();
     // 文字列リテラルの中身も見る検査はこちらを使う。
     let text = lex::without_comments(file.text());
-    let feature = is_feature(path);
+    let feature = is_feature(context, path);
     let rooted = format!("/{path}");
     let uses_internals = LAYOUT_INTERNALS
         .iter()
@@ -177,15 +177,19 @@ fn check_file(file: &SourceFile) -> Vec<Diagnostic> {
 }
 
 /// Feature 実装の path か。`external-extensions/*-ui` と機能 crate の view 層を含む。
-fn is_feature(path: &str) -> bool {
+fn is_feature(context: &CheckContext<'_>, path: &str) -> bool {
     if format!("/{path}").contains("/features/") {
         return true;
     }
     let parts = path.split('/').collect::<Vec<_>>();
     match parts.as_slice() {
         ["external-extensions", name, ..] => name.ends_with("-ui"),
-        ["crates", name, "src", rest @ ..] => {
-            FEATURE_CRATES.contains(name) && rest.contains(&"view")
+        ["crates", _, "src", rest @ ..] => {
+            rest.contains(&"view")
+                && context
+                    .workspace
+                    .crate_of(path)
+                    .is_some_and(|krate| krate.kind() == Some(Kind::Feature))
         }
         _ => false,
     }

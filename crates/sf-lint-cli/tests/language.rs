@@ -7,7 +7,17 @@ mod support;
 use support::{diagnostics, hits};
 
 fn language(path: &str, source: &str) -> Vec<String> {
-    let found = diagnostics(&[(path, source)]);
+    let name = path.split('/').nth(1).unwrap();
+    let kind = if name == "sf-protocol" {
+        "contract"
+    } else {
+        "app-kit"
+    };
+    let manifest = format!(
+        "[package]\nname = \"{name}\"\n\n[package.metadata.snowfairy]\nkind = \"{kind}\"\n"
+    );
+    let manifest_path = format!("crates/{name}/Cargo.toml");
+    let found = diagnostics(&[(manifest_path.as_str(), manifest.as_str()), (path, source)]);
     hits(&found, "protocol_no_language_data")
         .iter()
         .map(|diagnostic| diagnostic.message.clone())
