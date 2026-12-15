@@ -202,3 +202,25 @@ fn every_diagnostic_carries_a_non_empty_fix() {
         assert!(!diagnostic.hint.trim().is_empty(), "{}", diagnostic.rule);
     }
 }
+
+#[test]
+fn host_runtime_must_use_standard_modules() {
+    let found = kind_hits(
+        "sf-host-runtime",
+        Some("host-runtime"),
+        &["lib.rs", "domain/mod.rs"],
+    );
+    assert_eq!(found.len(), 1);
+    let none = kind_hits(
+        "sf-host-runtime",
+        Some("host-runtime"),
+        &["lib.rs", "model/mod.rs"],
+    );
+    assert!(none.is_empty());
+    let infra = kind_hits(
+        "sf-host-platform",
+        Some("host-infra"),
+        &["lib.rs", "domain/mod.rs"],
+    );
+    assert!(infra.is_empty());
+}
