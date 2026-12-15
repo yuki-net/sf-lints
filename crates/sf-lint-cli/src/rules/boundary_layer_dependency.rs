@@ -156,11 +156,18 @@ const fn is_host(kind: Kind) -> bool {
 }
 
 const fn is_os_free(kind: Kind) -> bool {
-    matches!(kind, Kind::AppShell | Kind::AppCore | Kind::AppKit)
+    matches!(
+        kind,
+        Kind::AppShell | Kind::AppCore | Kind::AppKit | Kind::Client
+    )
 }
 
 const fn is_headless(kind: Kind) -> bool {
-    is_host(kind) || matches!(kind, Kind::Contract | Kind::AppCore | Kind::ExtensionWorker)
+    is_host(kind)
+        || matches!(
+            kind,
+            Kind::Contract | Kind::Client | Kind::AppCore | Kind::ExtensionWorker
+        )
 }
 
 /// 参照を限定した依存で、許可した module 以外を参照していないかを調べる。

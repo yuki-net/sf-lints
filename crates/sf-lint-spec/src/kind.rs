@@ -8,6 +8,8 @@
 pub enum Kind {
     /// 値・wire・拡張の公開契約。何にも依存しない。
     Contract,
+    /// Host への接続と要求の管理。GPUI にも OS にも依存せず、host 側と app 側の両方が使う。
+    Client,
     /// 縦に 1 crate の機能（terminal / editor / files / mcp）。
     Feature,
     HostRuntime,
@@ -28,6 +30,7 @@ pub enum Kind {
 impl Kind {
     pub const ALL: &'static [Kind] = &[
         Kind::Contract,
+        Kind::Client,
         Kind::Feature,
         Kind::HostRuntime,
         Kind::HostInfra,
@@ -46,6 +49,7 @@ impl Kind {
     pub const fn name(self) -> &'static str {
         match self {
             Self::Contract => "contract",
+            Self::Client => "client",
             Self::Feature => "feature",
             Self::HostRuntime => "host-runtime",
             Self::HostInfra => "host-infra",
@@ -79,10 +83,11 @@ impl Kind {
         use Kind::*;
         match self {
             Contract => &[Contract],
+            Client => &[Client, Contract],
             Feature => &[Feature, Contract, AppCore, AppKit, AppShell, HostInfra],
             HostRuntime => &[HostRuntime, Contract],
             HostInfra => &[HostInfra, HostRuntime, Contract],
-            HostTransport => &[HostTransport, HostRuntime, Contract],
+            HostTransport => &[HostTransport, HostRuntime, Client, Contract],
             HostComposition => &[
                 HostComposition,
                 HostTransport,
@@ -90,13 +95,22 @@ impl Kind {
                 HostRuntime,
                 ExtensionWorker,
                 Feature,
+                Client,
                 Contract,
             ],
             ExtensionWorker => &[ExtensionWorker, Contract],
-            AppCore => &[AppCore, Contract],
+            AppCore => &[AppCore, Client, Contract],
             AppKit => &[AppKit, Contract],
-            AppShell => &[AppShell, AppCore, AppKit, Contract],
-            AppWorkbench => &[AppWorkbench, AppShell, AppCore, AppKit, Feature, Contract],
+            AppShell => &[AppShell, AppCore, AppKit, Client, Contract],
+            AppWorkbench => &[
+                AppWorkbench,
+                AppShell,
+                AppCore,
+                AppKit,
+                Feature,
+                Client,
+                Contract,
+            ],
             AppLauncher => &[AppLauncher, Contract],
             AppEntry => &[
                 AppEntry,
@@ -109,13 +123,14 @@ impl Kind {
                 HostComposition,
                 HostInfra,
                 HostRuntime,
+                Client,
                 Contract,
             ],
         }
     }
 
     /// crate 名の接頭辞とこの種別が両立するか。`sf-host*` は host 側、`sf-app*` は app 側、
-    /// `sf-extension*` は extension 側か contract。接頭辞の無い名前は contract / feature /
+    /// `sf-extension*` は extension 側か contract。接頭辞の無い名前は contract / client / feature /
     /// app-kit だけ。自己申告で緩い層を名乗れないようにする。
     pub fn accepts_crate_name(self, name: &str) -> bool {
         let side = if name.starts_with("sf-host") {
@@ -134,7 +149,7 @@ impl Kind {
             ) => true,
             (Side::App, kind) => kind.is_app(),
             (Side::Extension, Kind::ExtensionWorker | Kind::Contract) => true,
-            (Side::None, Kind::Contract | Kind::Feature | Kind::AppKit) => true,
+            (Side::None, Kind::Contract | Kind::Client | Kind::Feature | Kind::AppKit) => true,
             _ => false,
         }
     }
@@ -296,6 +311,8 @@ mod tests {
         assert!(Kind::ExtensionWorker.accepts_crate_name("sf-extension-worker"));
         assert!(Kind::Feature.accepts_crate_name("sf-terminal"));
         assert!(Kind::AppKit.accepts_crate_name("sf-ui-kit"));
+        assert!(Kind::Client.accepts_crate_name("sf-client"));
+        assert!(!Kind::Client.accepts_crate_name("sf-host-client"));
         assert!(!Kind::HostRuntime.accepts_crate_name("sf-terminal"));
     }
 
