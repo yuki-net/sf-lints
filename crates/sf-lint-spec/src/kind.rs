@@ -197,6 +197,7 @@ impl Kind {
                 | Self::HostInfra
                 | Self::HostTransport
                 | Self::HostComposition
+                | Self::Client
         )
     }
 }
