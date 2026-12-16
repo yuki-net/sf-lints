@@ -199,6 +199,11 @@ impl Kind {
                 | Self::HostComposition
                 | Self::Client
                 | Self::AppCore
+                | Self::AppKit
+                | Self::AppShell
+                | Self::AppWorkbench
+                | Self::AppLauncher
+                | Self::AppEntry
         )
     }
 }
