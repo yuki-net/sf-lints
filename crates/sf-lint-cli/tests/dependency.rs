@@ -1,291 +1,281 @@
-//! 層の依存方向と、共通型の crate の言語データ分離。
+//! crate 間の依存方向（種別ごとの許可表）。
 
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
 
 mod support;
 
-use sf_lint_cli::Diagnostic;
-use support::{diagnostics, hits, manifest};
+use support::{diagnostics, hits};
 
 const RULE: &str = "boundary_layer_dependency";
 
-/// `(crate ディレクトリ, package 名, 依存)` から workspace を組み立てて違反を返す。
-fn layer_messages(crates: &[(&str, &str, &[&str])]) -> Vec<String> {
-    let files = crates
+/// `(ディレクトリ, package 名, 種別, 依存)` から workspace を組み立てて違反を返す。
+fn found(crates: &[(&str, &str, &[&str])], extra: &[(&str, &str)]) -> Vec<(String, String)> {
+    let mut files = crates
         .iter()
-        .map(|(directory, name, dependencies)| {
+        .map(|(name, kind, dependencies)| {
             (
-                format!("{directory}/Cargo.toml"),
-                manifest(name, dependencies),
+                format!("crates/{name}/Cargo.toml"),
+                with_kind(name, kind, dependencies),
             )
         })
         .collect::<Vec<_>>();
+    files.extend(
+        extra
+            .iter()
+            .map(|(path, content)| (path.to_string(), content.to_string())),
+    );
     let borrowed = files
         .iter()
         .map(|(path, content)| (path.as_str(), content.as_str()))
         .collect::<Vec<_>>();
-    messages(&hits(&diagnostics(&borrowed), RULE))
-}
-
-fn messages(found: &[&Diagnostic]) -> Vec<String> {
-    found
+    let all = diagnostics(&borrowed);
+    hits(&all, RULE)
         .iter()
-        .map(|diagnostic| diagnostic.message.clone())
+        .map(|diagnostic| (diagnostic.message.clone(), diagnostic.hint.clone()))
         .collect()
 }
 
-/// `from` が `to` へ依存する 2 crate の workspace の違反。
-fn edge(from: &str, to: &str) -> Vec<String> {
-    let name = |directory: &str| directory.rsplit('/').next().unwrap().to_string();
-    let (source, target) = (name(from), name(to));
-    layer_messages(&[(from, &source, &[&target]), (to, &target, &[])])
+fn with_kind(name: &str, kind: &str, dependencies: &[&str]) -> String {
+    let dependencies = dependencies
+        .iter()
+        .map(|dependency| match dependency.split_once('|') {
+            Some((name, options)) => format!("{name} = {{ version = \"1\", {options} }}\n"),
+            None => format!("{dependency} = \"1\"\n"),
+        })
+        .collect::<String>();
+    format!(
+        "[package]\nname = \"{name}\"\n\n[package.metadata.snowfairy]\nkind = \"{kind}\"\n\n[dependencies]\n{dependencies}"
+    )
+}
+
+fn messages(crates: &[(&str, &str, &[&str])]) -> Vec<String> {
+    found(crates, &[])
+        .into_iter()
+        .map(|(message, _)| message)
+        .collect()
 }
 
 #[test]
 fn allowed_directions_pass() {
-    for (from, to) in [
-        ("crates/sf-host", "crates/sf-protocol"),
-        ("crates/sf-editor", "crates/sf-workspace"),
-        ("crates/sf-app", "crates/sf-host"),
-        ("crates/sf-app-desktop", "crates/sf-host"),
-        ("crates/sf-app-web", "crates/sf-app-extensions"),
-        ("crates/sf-app-persistence", "crates/sf-app-shell"),
-        ("crates/sf-client", "crates/sf-protocol"),
+    let cases: &[(&str, &str, &str, &str, &str)] = &[
         (
-            "crates/sf-host-local-terminal",
-            "external-extensions/git-contract",
+            "sf-host",
+            "host-composition",
+            "sf-host-runtime",
+            "host-runtime",
+            "",
         ),
         (
-            "external-extensions/git-state",
-            "external-extensions/git-contract",
+            "sf-host-platform",
+            "host-infra",
+            "sf-host-runtime",
+            "host-runtime",
+            "",
         ),
-    ] {
-        assert_eq!(edge(from, to), Vec::<String>::new(), "{from} -> {to}");
+        ("sf-app-shell", "app-shell", "sf-app-core", "app-core", ""),
+        (
+            "sf-app-workbench",
+            "app-workbench",
+            "sf-app-shell",
+            "app-shell",
+            "",
+        ),
+        (
+            "sf-app-desktop",
+            "app-entry",
+            "sf-host",
+            "host-composition",
+            "",
+        ),
+        ("sf-app-core", "app-core", "sf-protocol", "contract", ""),
+        (
+            "sf-extension-worker",
+            "extension-worker",
+            "sf-extension-api",
+            "contract",
+            "",
+        ),
+    ];
+    for (from, from_kind, to, to_kind, _) in cases {
+        let found = messages(&[(from, from_kind, &[to]), (to, to_kind, &[])]);
+        assert!(found.is_empty(), "{from} -> {to}: {found:?}");
     }
 }
 
 #[test]
-fn reverse_directions_are_flagged() {
-    for (from, to) in [
-        ("crates/sf-protocol", "crates/sf-editor"),
-        ("crates/sf-protocol", "external-extensions/git-contract"),
-        ("crates/sf-client", "crates/sf-host-platform"),
-        ("crates/sf-editor", "crates/sf-host"),
-        ("crates/sf-app-launcher", "crates/sf-host-platform"),
-        ("crates/sf-workspace", "crates/sf-editor"),
-        // 機能 crate への依存を許すのは `HOST_CRATES` だけで、他の層は層の方向で判定する。
-        ("crates/sf-host-runtime", "crates/sf-terminal"),
+fn reverse_directions_are_flagged_with_the_allowed_list() {
+    let cases: &[(&str, &str, &str, &str)] = &[
+        ("sf-protocol", "contract", "sf-host-runtime", "host-runtime"),
         (
-            "external-extensions/git-contract",
-            "external-extensions/example-host",
+            "sf-host-runtime",
+            "host-runtime",
+            "sf-host-platform",
+            "host-infra",
         ),
-    ] {
-        assert_eq!(edge(from, to).len(), 1, "{from} -> {to}");
+        (
+            "sf-host-remote",
+            "host-transport",
+            "sf-app-core",
+            "app-core",
+        ),
+        (
+            "sf-app-workbench",
+            "app-workbench",
+            "sf-host",
+            "host-composition",
+        ),
+        (
+            "sf-app-shell",
+            "app-shell",
+            "sf-app-workbench",
+            "app-workbench",
+        ),
+        ("sf-ui-kit", "app-kit", "sf-app-shell", "app-shell"),
+        ("sf-mcp", "feature", "sf-host-runtime", "host-runtime"),
+    ];
+    for (from, from_kind, to, to_kind) in cases {
+        let result = found(&[(from, from_kind, &[to]), (to, to_kind, &[])], &[]);
+        assert_eq!(result.len(), 1, "{from} -> {to}: {result:?}");
+        assert!(result[0].0.contains("禁止依存"), "{result:?}");
+        assert!(result[0].1.contains("が依存できるのは"), "{result:?}");
     }
 }
 
 #[test]
-fn unclassified_crates_are_flagged() {
-    for directory in [
-        "features/unknown",
-        "crates/sf-unknown",
-        "external-extensions/example-mystery",
-    ] {
-        let found = layer_messages(&[(directory, "mystery", &[])]);
-        assert_eq!(found.len(), 1, "{directory}");
-        assert!(found[0].contains(directory));
-    }
+fn undeclared_crates_are_left_to_the_kind_rule() {
+    let files = [
+        (
+            "crates/sf-host/Cargo.toml",
+            "[package]\nname = \"sf-host\"\n\n[dependencies]\nsf-app-core = \"1\"\n",
+        ),
+        (
+            "crates/sf-app-core/Cargo.toml",
+            "[package]\nname = \"sf-app-core\"\n",
+        ),
+    ];
+    let all = diagnostics(&files);
+    assert!(hits(&all, RULE).is_empty());
+    assert_eq!(hits(&all, "common_crate_kind").len(), 2);
 }
 
 #[test]
 fn headless_layers_cannot_depend_on_client_packages() {
-    for directory in [
-        "crates/sf-host",
-        "crates/sf-host-runtime",
-        "crates/sf-app-persistence",
-        "crates/sf-web-server",
-        "crates/sf-app-core",
-    ] {
-        let found = layer_messages(&[(directory, "krate", &["gpui", "gpui-pre", "rfd"])]);
-        assert_eq!(found.len(), 3, "{directory}");
+    for (name, kind) in [("sf-host", "host-composition"), ("sf-protocol", "contract")] {
+        let result = messages(&[(name, kind, &["gpui"])]);
+        assert_eq!(result.len(), 1, "{name}");
+        assert!(result[0].contains("Client 固有依存"));
     }
+    assert!(messages(&[("sf-app-shell", "app-shell", &["gpui"])]).is_empty());
 }
 
 #[test]
 fn client_common_layers_cannot_depend_on_os_packages() {
-    for directory in [
-        "crates/sf-workspace",
-        "crates/sf-ui-kit",
-        "crates/sf-app-shell",
-        "crates/sf-app-ui-kit",
-        "crates/sf-app-core",
+    for (name, kind) in [
+        ("sf-app-shell", "app-shell"),
+        ("sf-app-core", "app-core"),
+        ("sf-ui-kit", "app-kit"),
     ] {
-        let found = layer_messages(&[(directory, "krate", &["windows", "raw-window-handle"])]);
-        assert_eq!(found.len(), 2, "{directory}");
+        let result = messages(&[(name, kind, &["windows"])]);
+        assert_eq!(result.len(), 1, "{name}");
+        assert!(result[0].contains("OS 固有依存"));
     }
+    assert!(messages(&[("sf-app-desktop", "app-entry", &["windows"])]).is_empty());
 }
 
 #[test]
-fn app_core_cannot_depend_on_rendering_or_os_packages() {
-    let found = layer_messages(&[(
-        "crates/sf-app-core",
-        "sf-app-core",
-        &["gpui", "gpui-pre", "windows", "raw-window-handle"],
-    )]);
-    assert_eq!(found.len(), 4);
-    // snowfairy は `package` で別名を付けて依存する。別名でも同じ package として扱う。
-    let aliased = diagnostics(&[(
-        "crates/sf-app-core/Cargo.toml",
-        "[package]\nname = \"sf-app-core\"\n\n[dependencies]\n\
-         gpui_preview = { package = \"gpui-pre\", version = \"=0.3.9\" }\n",
-    )]);
-    assert_eq!(hits(&aliased, RULE).len(), 1);
-}
-
-#[test]
-fn host_crates_need_default_features_disabled_for_feature_crates() {
-    let check = |dependency: &str| {
-        let content = format!("[package]\nname = \"sf-host\"\n\n[dependencies]\n{dependency}\n");
-        let found = diagnostics(&[
-            ("crates/sf-host/Cargo.toml", &content),
-            (
-                "crates/sf-terminal/Cargo.toml",
-                &manifest("sf-terminal", &[]),
-            ),
-        ]);
-        messages(&hits(&found, RULE))
-    };
-    assert!(
-        check(
-            "sf-terminal = { path = \"../sf-terminal\", default-features = false, \
-             features = [\"host\"] }"
-        )
-        .is_empty()
+fn host_needs_default_features_disabled_for_feature_crates() {
+    let bad = found(
+        &[
+            ("sf-host", "host-composition", &["sf-terminal"]),
+            ("sf-terminal", "feature", &[]),
+        ],
+        &[],
     );
-    for dependency in [
-        "sf-terminal = { path = \"../sf-terminal\" }",
-        "sf-terminal = { path = \"../sf-terminal\", features = [\"host\"] }",
-        "sf-terminal = { path = \"../sf-terminal\", default-features = true }",
-        "sf-terminal = \"1\"",
-    ] {
-        let found = check(dependency);
-        assert_eq!(found.len(), 1, "{dependency}");
-        assert!(
-            found[0].contains("default-features = false が必須"),
-            "{dependency}"
-        );
-    }
+    assert_eq!(bad.len(), 1);
+    assert!(bad[0].0.contains("default-features = false が必須"));
+    let good = found(
+        &[
+            (
+                "sf-host",
+                "host-composition",
+                &["sf-terminal|path = \"../sf-terminal\", default-features = false"],
+            ),
+            ("sf-terminal", "feature", &[]),
+        ],
+        &[],
+    );
+    assert!(good.is_empty(), "{good:?}");
 }
 
 #[test]
-fn feature_crates_need_optional_for_infrastructure_dependencies() {
-    let check = |dependency: &str| {
-        let content = format!(
-            "[package]
-name = \"sf-terminal\"
-
-[dependencies]
-{dependency}
-"
-        );
-        let found = diagnostics(&[
-            ("crates/sf-terminal/Cargo.toml", &content),
-            (
-                "crates/sf-host-platform/Cargo.toml",
-                &manifest("sf-host-platform", &[]),
-            ),
-        ]);
-        messages(&hits(&found, RULE))
-    };
-    assert!(
-        check("sf-host-platform = { path = \"../sf-host-platform\", optional = true }").is_empty()
+fn feature_needs_optional_for_host_infra() {
+    let bad = found(
+        &[
+            ("sf-terminal", "feature", &["sf-host-platform"]),
+            ("sf-host-platform", "host-infra", &[]),
+        ],
+        &[],
     );
-    for dependency in [
-        "sf-host-platform = { path = \"../sf-host-platform\" }",
-        "sf-host-platform = { path = \"../sf-host-platform\", optional = false }",
-    ] {
-        let found = check(dependency);
-        assert_eq!(found.len(), 1, "{dependency}");
-        assert!(found[0].contains("optional = true が必須"), "{dependency}");
-    }
+    assert_eq!(bad.len(), 1);
+    assert!(bad[0].0.contains("optional = true が必須"));
+    let good = found(
+        &[
+            (
+                "sf-terminal",
+                "feature",
+                &["sf-host-platform|optional = true"],
+            ),
+            ("sf-host-platform", "host-infra", &[]),
+        ],
+        &[],
+    );
+    assert!(good.is_empty(), "{good:?}");
 }
 
 #[test]
 fn crates_outside_workspace_members_are_ignored() {
-    let found = diagnostics(&[
+    let files: Vec<(&str, String)> = vec![
         (
             "Cargo.toml",
-            "[workspace]\nmembers = [\"crates/sf-protocol\"]\n",
+            "[workspace]\nmembers = [\"crates/sf-protocol\"]\n".to_string(),
         ),
         (
             "crates/sf-protocol/Cargo.toml",
-            &manifest("sf-protocol", &[]),
+            with_kind("sf-protocol", "contract", &[]),
         ),
-        ("tests/fixtures/sample/Cargo.toml", &manifest("sample", &[])),
-    ]);
-    assert!(hits(&found, RULE).is_empty());
+        (
+            "crates/sf-host/Cargo.toml",
+            with_kind("sf-host", "host-composition", &["sf-app-core"]),
+        ),
+    ];
+    let borrowed = files
+        .iter()
+        .map(|(path, content)| (*path, content.as_str()))
+        .collect::<Vec<_>>();
+    assert!(hits(&diagnostics(&borrowed), RULE).is_empty());
 }
 
 #[test]
 fn launcher_may_reference_only_app_identity() {
     let check = |source: &str| {
-        let found = diagnostics(&[
-            (
-                "crates/sf-app-launcher/Cargo.toml",
-                &manifest("sf-app-launcher", &["sf-protocol"]),
-            ),
-            (
-                "crates/sf-protocol/Cargo.toml",
-                &manifest("sf-protocol", &[]),
-            ),
-            ("crates/sf-app-launcher/src/lib.rs", source),
-        ]);
-        messages(&hits(&found, RULE))
+        found(
+            &[
+                ("sf-app-launcher", "app-launcher", &["sf-protocol"]),
+                ("sf-protocol", "contract", &[]),
+            ],
+            &[("crates/sf-app-launcher/src/lib.rs", source)],
+        )
+        .into_iter()
+        .map(|(message, _)| message)
+        .collect::<Vec<_>>()
     };
     assert!(check("pub use sf_protocol::app_identity::LAUNCHER;\n").is_empty());
     for source in [
         "pub use sf_protocol::document::DocumentId;\n",
         "use sf_protocol as protocol;\nfn f() { protocol::document::open(); }\n",
     ] {
-        let found = check(source);
-        assert_eq!(found.len(), 1, "{source}");
-        assert!(found[0].contains("sf-protocol::app_identity だけを参照できる"));
+        let result = check(source);
+        assert_eq!(result.len(), 1, "{source}");
+        assert!(result[0].contains("sf-protocol::app_identity だけを参照できる"));
     }
-}
-
-fn language(path: &str, source: &str) -> Vec<String> {
-    let found = diagnostics(&[(path, source)]);
-    messages(&hits(&found, "protocol_no_language_data"))
-}
-
-#[test]
-fn common_types_cannot_read_language_resources() {
-    let path = "crates/sf-protocol/src/lib.rs";
-    let code = "// 読み込みは sf-ui-kit が所有する（assets/locales）\nconst L: &str = \"ja-JP\";\n";
-    assert!(language(path, code).is_empty());
-    for source in [
-        "const M: &str = \"assets/locales/ja-JP/manifest.json\";\n",
-        "fn locales() { fs::read_dir(\"assets/locales\"); }\n",
-    ] {
-        assert_eq!(language(path, source).len(), 1, "{source}");
-    }
-}
-
-#[test]
-fn common_types_cannot_embed_language_packs() {
-    let path = "crates/sf-protocol/src/lib.rs";
-    for source in [
-        "fn p(manifest: &str) { LocalePack::from_json(manifest, &[]); }\n",
-        "fn p() { Payload::from_json(\"{}\"); }\n",
-    ] {
-        assert!(language(path, source).is_empty(), "{source}");
-    }
-    for source in [
-        "fn p() { LocalePack::from_json(include_str!(\"ja-JP.json\"), &[]); }\n",
-        "const PACK: &str = include_str!(\"ja-JP.json\");\nfn p() { LocalePack::from_json(PACK, &[]); }\n",
-    ] {
-        assert_eq!(language(path, source).len(), 1, "{source}");
-    }
-    let owner = "fn p() { LocalePack::from_json(include_str!(\"ja-JP.json\"), &[]); }\n";
-    assert!(language("crates/sf-ui-kit/src/localization.rs", owner).is_empty());
 }

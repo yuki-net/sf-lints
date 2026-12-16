@@ -11,7 +11,9 @@ use std::path::{Path, PathBuf};
 
 use walkdir::{DirEntry, WalkDir};
 
-use crate::manifest::{dependencies, workspace_defaults, workspace_members};
+use sf_lint_spec::kind::Kind;
+
+use crate::manifest::{declared_kind, dependencies, workspace_defaults, workspace_members};
 
 // 生成物・外部コード。深さに関係なく走査しない。
 const ALWAYS_SKIPPED_DIRECTORIES: &[&str] = &[".git", "target", "vendor", "node_modules"];
@@ -80,9 +82,25 @@ pub struct CrateInfo {
     pub manifest: String,
     /// 通常・開発・ビルド・target 別の全依存。
     pub dependencies: Vec<Dependency>,
+    /// `[package.metadata.snowfairy] kind` の宣言。無ければ `None`。
+    pub declared_kind: Option<DeclaredKind>,
+}
+
+/// manifest に書かれた種別の宣言。
+pub struct DeclaredKind {
+    pub value: String,
+    /// manifest 上の行番号（1 始まり）。
+    pub line: usize,
 }
 
 impl CrateInfo {
+    /// 宣言が既知の種別のとき、その種別。
+    pub fn kind(&self) -> Option<Kind> {
+        self.declared_kind
+            .as_ref()
+            .and_then(|declared| Kind::parse(&declared.value))
+    }
+
     pub fn depends_on(&self, name: &str) -> Option<&Dependency> {
         self.dependencies.iter().find(|dep| dep.name == name)
     }
@@ -196,6 +214,14 @@ impl SourceTree {
         })
     }
 
+    /// `path` を含む crate。入れ子なら最も内側。
+    pub fn crate_of(&self, path: &str) -> Option<&CrateInfo> {
+        self.crates
+            .iter()
+            .filter(|krate| !krate.directory.is_empty() && krate.contains(path))
+            .max_by_key(|krate| krate.directory.len())
+    }
+
     /// `path` を含む crate の `(ディレクトリ, package 名)`。
     pub fn package_of(&self, path: &str) -> Option<(&str, &str)> {
         let mut directory = path;
@@ -277,6 +303,7 @@ impl SourceTree {
             directory,
             manifest_path,
             dependencies: dependencies(&value, &manifest, defaults),
+            declared_kind: declared_kind(&value, &manifest),
             manifest,
         });
         Ok(())

@@ -11,4 +11,4 @@ mod workspace;
 
 pub use report::{Diagnostic, ReportFormat};
 pub use rules::{MAX_FILE_LINES, rule_ids, rules, run};
-pub use workspace::{CrateInfo, Dependency, SourceFile, SourceTree};
+pub use workspace::{CrateInfo, DeclaredKind, Dependency, SourceFile, SourceTree};

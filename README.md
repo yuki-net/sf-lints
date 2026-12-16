@@ -7,7 +7,7 @@ SnowFairy 本体（`yuki-net/snowfairy`）専用の lint 集。本体からは�
 ```
 Cargo.toml                    # stable の workspace
 crates/
-  sf-lint-spec/               # Snowfairy の crate の役割定義（UI / State / Feature / Protocol など）
+  sf-lint-spec/               # crate の種別と標準モジュールの表（crate 名の一覧は持たない）
   sf-lint-cli/                # 型解決が不要な検査の CLI（stable）
     src/rules/<rule_id>.rs    # 1 ルール 1 ファイル。file 名と ID を揃える
     tests/catalog.rs          # 実装と理由カタログの 1 対 1 整合
@@ -29,7 +29,7 @@ crates/
 
 ## 対象 crate の判定
 
-どの crate がどの役割かは `crates/sf-lint-spec/src/lib.rs` だけが持つ。ルールは役割を問い合わせ、対象外の crate を読み飛ばす。Snowfairy に crate を足したら、ここに役割を登録する。
+crate の種別は各 crate の `Cargo.toml`（`[package.metadata.snowfairy] kind`）が宣言し、`common_crate_kind` が名前の接頭辞との整合を検査する。種別ごとの依存の許可表と標準モジュールの順位は `crates/sf-lint-spec/src/kind.rs` だけが持つ。crate 名の一覧は持たない。旧い役割表（`Role`）は、移行が済むまで残る既存ルールだけが使う。
 
 ## ルール
 
@@ -41,15 +41,16 @@ crates/
 | [`common_no_deep_super`](crates/sf-lint-cli/docs/rules/common_no_deep_super.md) | `super` を 2 段以上たどる path |
 | [`common_no_duplicate_type_name`](crates/sf-lint-cli/docs/rules/common_no_duplicate_type_name.md) | 複数の crate にある同名の公開型 |
 | [`common_no_external_path_module`](crates/sf-lint-cli/docs/rules/common_no_external_path_module.md) | `#[path]` で crate の外を読み込む参照 |
+| [`common_crate_kind`](crates/sf-lint-cli/docs/rules/common_crate_kind.md) | crate の種別宣言と標準モジュールの形 |
+| [`common_no_mechanical_split`](crates/sf-lint-cli/docs/rules/common_no_mechanical_split.md) | `part1.rs` や `utils.rs` など責務を表さない名前 |
 | [`common_no_orphan_file_dir`](crates/sf-lint-cli/docs/rules/common_no_orphan_file_dir.md) | `foo.rs` と `foo/` の併置 |
 | [`common_no_prohibited_comment`](crates/sf-lint-cli/docs/rules/common_no_prohibited_comment.md) | 追跡できないメモ・先送りの言い回し・コメントアウト |
 | [`feature_no_cross_use`](crates/sf-lint-cli/docs/rules/feature_no_cross_use.md) | 機能 crate 同士の直接参照 |
 | [`protocol_no_language_data`](crates/sf-lint-cli/docs/rules/protocol_no_language_data.md) | 共通型の crate の言語データ |
-| [`protocol_no_upstream`](crates/sf-lint-cli/docs/rules/protocol_no_upstream.md) | 契約 crate から上位 crate への依存 |
-| [`state_no_gpui_import`](crates/sf-lint-cli/docs/rules/state_no_gpui_import.md) | `state` 層の GPUI 依存 |
-| [`view_no_direct_io`](crates/sf-lint-cli/docs/rules/view_no_direct_io.md) | view 層の直接 I/O |
 | [`ui_desktop_layout_contract`](crates/sf-lint-cli/docs/rules/ui_desktop_layout_contract.md) | 廃止した Layout API と Feature からの内部依存 |
-| [`boundary_layer_dependency`](crates/sf-lint-cli/docs/rules/boundary_layer_dependency.md) | crate の層の依存方向 |
+| [`boundary_layer_dependency`](crates/sf-lint-cli/docs/rules/boundary_layer_dependency.md) | crate の種別ごとの依存方向 |
+| [`boundary_module_direction`](crates/sf-lint-cli/docs/rules/boundary_module_direction.md) | crate 内の標準モジュールの参照方向 |
+| [`boundary_module_purity`](crates/sf-lint-cli/docs/rules/boundary_module_purity.md) | 標準モジュールごとの GPUI・直接 I/O の禁止 |
 
 違反は `path:line:column: error[arch::<rule_id>]` で出る。例外リストは持たない。
 

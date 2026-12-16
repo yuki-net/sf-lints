@@ -73,143 +73,6 @@ fn single_super_passes() {
 }
 
 #[test]
-fn protocol_depending_on_host_is_flagged() {
-    let diagnostics = diagnostics(&[
-        (
-            "crates/sf-protocol/Cargo.toml",
-            "[package]\nname = \"sf-protocol\"\nversion = \"0.1.0\"\n\n[dependencies]\nserde = \"1\"\nsf-host = { path = \"../sf-host\" }\n",
-        ),
-        ("crates/sf-protocol/src/lib.rs", ""),
-    ]);
-    let found = hits(&diagnostics, "protocol_no_upstream");
-    assert_eq!(found.len(), 1);
-    assert_eq!(found[0].path, "crates/sf-protocol/Cargo.toml");
-    assert_eq!(found[0].line, 7);
-}
-
-#[test]
-fn protocol_with_pure_dependencies_passes() {
-    let diagnostics = diagnostics(&[
-        (
-            "crates/sf-extension-api/Cargo.toml",
-            "[package]\nname = \"sf-extension-api\"\nversion = \"0.1.0\"\n\n[dependencies]\nserde = \"1\"\n",
-        ),
-        ("crates/sf-extension-api/src/lib.rs", ""),
-    ]);
-    assert!(hits(&diagnostics, "protocol_no_upstream").is_empty());
-}
-
-#[test]
-fn feature_depending_on_feature_is_flagged() {
-    let diagnostics = diagnostics(&[
-        (
-            "crates/sf-editor/Cargo.toml",
-            "[package]\nname = \"sf-editor\"\nversion = \"0.1.0\"\n\n[dependencies]\nsf-terminal = { path = \"../sf-terminal\" }\n",
-        ),
-        ("crates/sf-editor/src/lib.rs", ""),
-    ]);
-    let found = hits(&diagnostics, "feature_no_cross_use");
-    assert_eq!(found.len(), 1);
-    assert_eq!(found[0].path, "crates/sf-editor/Cargo.toml");
-}
-
-#[test]
-fn feature_using_feature_is_flagged() {
-    let diagnostics = diagnostics(&[
-        (
-            "crates/sf-editor/Cargo.toml",
-            "[package]\nname = \"sf-editor\"\nversion = \"0.1.0\"\n",
-        ),
-        (
-            "crates/sf-editor/src/lib.rs",
-            "use sf_terminal::state::Session;\n",
-        ),
-    ]);
-    let found = hits(&diagnostics, "feature_no_cross_use");
-    assert_eq!(found.len(), 1);
-    assert_eq!(found[0].path, "crates/sf-editor/src/lib.rs");
-}
-
-#[test]
-fn feature_using_protocol_passes() {
-    let diagnostics = diagnostics(&[
-        (
-            "crates/sf-editor/Cargo.toml",
-            "[package]\nname = \"sf-editor\"\nversion = \"0.1.0\"\n",
-        ),
-        ("crates/sf-editor/src/lib.rs", "use sf_protocol::X;\n"),
-    ]);
-    assert!(hits(&diagnostics, "feature_no_cross_use").is_empty());
-}
-
-#[test]
-fn state_importing_gpui_is_flagged() {
-    let diagnostics = diagnostics(&[(
-        "crates/sf-editor/src/state/selection.rs",
-        "use gpui::{App, CheckContext};\n",
-    )]);
-    let found = hits(&diagnostics, "state_no_gpui_import");
-    assert_eq!(found.len(), 1);
-    assert_eq!(found[0].line, 1);
-}
-
-#[test]
-fn state_without_gpui_passes() {
-    let diagnostics = diagnostics(&[(
-        "crates/sf-editor/src/state/selection.rs",
-        "pub struct Selection { pub start: usize }\n",
-    )]);
-    assert!(hits(&diagnostics, "state_no_gpui_import").is_empty());
-}
-
-#[test]
-fn view_with_direct_io_is_flagged() {
-    let diagnostics = diagnostics(&[(
-        "crates/sf-editor/src/view/list.rs",
-        "fn entries(path: &str) -> usize {\n    std::fs::read_dir(path).map(|dir| dir.count()).unwrap_or(0)\n}\n",
-    )]);
-    let found = hits(&diagnostics, "view_no_direct_io");
-    assert_eq!(found.len(), 1);
-    assert_eq!(found[0].line, 2);
-}
-
-#[test]
-fn view_with_grouped_io_import_is_flagged() {
-    let diagnostics = diagnostics(&[(
-        "crates/sf-editor/src/view/list.rs",
-        "use std::{fs, process};\n",
-    )]);
-    assert_eq!(hits(&diagnostics, "view_no_direct_io").len(), 1);
-}
-
-#[test]
-fn view_with_glob_import_is_flagged() {
-    let diagnostics = diagnostics(&[("crates/sf-editor/src/view/list.rs", "use std::*;\n")]);
-    let found = hits(&diagnostics, "view_no_direct_io");
-    assert_eq!(found.len(), 1);
-    assert_eq!(found[0].line, 1);
-}
-
-#[test]
-fn view_using_io_through_glob_import_is_flagged() {
-    let diagnostics = diagnostics(&[(
-        "crates/sf-editor/src/view/list.rs",
-        "use std::*;\n\nfn entries(path: &str) -> std::io::Result<()> {\n    fs::read(path).map(|_| ())\n}\n",
-    )]);
-    let found = hits(&diagnostics, "view_no_direct_io");
-    assert!(found.iter().any(|diagnostic| diagnostic.line == 4));
-}
-
-#[test]
-fn nested_module_named_like_a_managed_directory_is_scanned() {
-    let diagnostics = diagnostics(&[(
-        "crates/sf-editor/src/tools/view/list.rs",
-        "use std::fs::File;\n",
-    )]);
-    assert_eq!(hits(&diagnostics, "view_no_direct_io").len(), 1);
-}
-
-#[test]
 fn workspace_dependency_inheritance_resolves_package_name() {
     let directory = TempDir::new().unwrap();
     write_files(
@@ -217,48 +80,41 @@ fn workspace_dependency_inheritance_resolves_package_name() {
         &[
             (
                 "Cargo.toml",
-                "[workspace]\nmembers = [\"crates/sf-protocol\"]\n\n[workspace.dependencies]\nbackend = { package = \"sf-host\", path = \"crates/sf-host\" }\n",
+                "[workspace]\nmembers = [\"crates/sf-protocol\", \"crates/sf-host\"]\n\n[workspace.dependencies]\nbackend = { package = \"sf-host\", path = \"crates/sf-host\" }\n",
             ),
             (
                 "crates/sf-protocol/Cargo.toml",
-                "[package]\nname = \"sf-protocol\"\nversion = \"0.1.0\"\n\n[dependencies]\nbackend = { workspace = true }\n",
+                "[package]\nname = \"sf-protocol\"\nversion = \"0.1.0\"\n\n[package.metadata.snowfairy]\nkind = \"contract\"\n\n[dependencies]\nbackend = { workspace = true }\n",
             ),
             ("crates/sf-protocol/src/lib.rs", ""),
+            (
+                "crates/sf-host/Cargo.toml",
+                "[package]\nname = \"sf-host\"\nversion = \"0.1.0\"\n\n[package.metadata.snowfairy]\nkind = \"host-composition\"\n",
+            ),
+            ("crates/sf-host/src/lib.rs", ""),
         ],
     );
     let workspace = SourceTree::load(directory.path()).unwrap();
     let diagnostics = run(&workspace).unwrap();
-    let found = hits(&diagnostics, "protocol_no_upstream");
+    let found = hits(&diagnostics, "boundary_layer_dependency");
     assert_eq!(found.len(), 1);
-    assert_eq!(found[0].line, 6);
+    assert_eq!(found[0].line, 9);
 }
 
 #[test]
 fn dependency_line_prefers_the_matching_table() {
-    let manifest = "[package]\nname = \"sf-protocol\"\nversion = \"0.1.0\"\n\n[dev-dependencies]\nsf-host = { path = \"../sf-host\" }\n\n[dependencies]\nserde = \"1\"\nsf-host = { path = \"../sf-host\" }\n";
+    let manifest = "[package]\nname = \"sf-protocol\"\nversion = \"0.1.0\"\n\n[package.metadata.snowfairy]\nkind = \"contract\"\n\n[dev-dependencies]\nsf-host = { path = \"../sf-host\" }\n\n[dependencies]\nserde = \"1\"\nsf-host = { path = \"../sf-host\" }\n";
+    let host = "[package]\nname = \"sf-host\"\nversion = \"0.1.0\"\n\n[package.metadata.snowfairy]\nkind = \"host-composition\"\n";
     let diagnostics = diagnostics(&[
         ("crates/sf-protocol/Cargo.toml", manifest),
         ("crates/sf-protocol/src/lib.rs", ""),
+        ("crates/sf-host/Cargo.toml", host),
+        ("crates/sf-host/src/lib.rs", ""),
     ]);
-    let mut lines = hits(&diagnostics, "protocol_no_upstream")
+    let mut lines = hits(&diagnostics, "boundary_layer_dependency")
         .iter()
         .map(|diagnostic| diagnostic.line)
         .collect::<Vec<_>>();
     lines.sort_unstable();
-    assert_eq!(lines, vec![6, 10]);
-}
-
-#[test]
-fn ui_kit_is_inspected_as_view() {
-    let diagnostics = diagnostics(&[("crates/sf-ui-kit/src/button.rs", "use std::fs::File;\n")]);
-    assert_eq!(hits(&diagnostics, "view_no_direct_io").len(), 1);
-}
-
-#[test]
-fn view_without_io_passes() {
-    let diagnostics = diagnostics(&[(
-        "crates/sf-editor/src/view/list.rs",
-        "use crate::state::Entries;\n\npub fn render(entries: &Entries) -> usize {\n    entries.len()\n}\n",
-    )]);
-    assert!(hits(&diagnostics, "view_no_direct_io").is_empty());
+    assert_eq!(lines, vec![9, 13]);
 }

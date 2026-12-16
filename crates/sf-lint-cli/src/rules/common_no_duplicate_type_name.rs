@@ -4,7 +4,6 @@ use std::collections::BTreeMap;
 use std::sync::LazyLock;
 
 use regex::Regex;
-use sf_lint_spec::MODULE_SCOPED_CRATES;
 
 use crate::rules::{CheckContext, Rule, util};
 use crate::{Diagnostic, SourceTree};
@@ -78,7 +77,11 @@ fn definition_scope(workspace: &SourceTree, path: &str) -> String {
             .map_or("", |(parent, _)| parent)
             .to_string();
     };
-    if !MODULE_SCOPED_CRATES.contains(&name) {
+    let scoped = workspace
+        .crate_of(path)
+        .and_then(|krate| krate.kind())
+        .is_some_and(|kind| kind.scopes_type_names_by_module());
+    if !scoped {
         return name.to_string();
     }
     let source = if directory.is_empty() {

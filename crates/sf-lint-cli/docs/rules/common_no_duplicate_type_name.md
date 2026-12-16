@@ -3,8 +3,8 @@
 ## What it does
 
 同じ名前の公開型（`pub struct` / `pub enum` / `pub trait`）が複数の crate にあるかを検査する。
-crate は package 名で区別する。複数の crate を統合した crate（`sf-lint-spec` の
-`MODULE_SCOPED_CRATES`）は、crate 内の module 単位で区別する。
+crate は package 名で区別する。contract・feature・app-shell・app-workbench 種別の crate
+（`Kind::scopes_type_names_by_module`）は、crate 内の module 単位で区別する。
 
 ## Why
 

@@ -2,46 +2,37 @@
 
 ## What it does
 
-workspace の member crate の依存（通常・開発・ビルド・target 別）が、層の依存方向に沿うかを検査する。
-層と許可する向きは `sf-lint-spec` の `Role::allowed_dependencies` が持つ。あわせて次も検査する。
+workspace の member crate の依存（通常・開発・ビルド・target 別）が、種別の許可表に沿うかを検査する。種別は各 crate の `[package.metadata.snowfairy] kind` が宣言し、許可表は `sf-lint-spec` の `Kind::allowed_dependencies` が持つ。種別が未宣言・不正な crate は `common_crate_kind` が報告し、ここでは読み飛ばす。あわせて次も検査する。
 
-- 役割が未登録の crate
-- Client 共通層の `windows` / `raw-window-handle` 依存
-- 画面を持たない層の `gpui` / `gpui-pre` / `rfd` 依存
-- Host 側の crate（`HOST_CRATES`）から機能 crate（`FEATURE_CRATES`）への依存のうち
-  `default-features = false` を書いていないもの
-- 機能 crate（`FEATURE_CRATES`）から infrastructure への依存のうち `optional = true` を
-  書いていないもの
-- 参照できる module を限定した依存（`MODULE_LIMITED_DEPENDENCIES`）の範囲外の参照
+- Client 共通層（`app-shell` / `app-core` / `app-kit` / `client`）の `windows` / `raw-window-handle` 依存
+- 画面を持たない層（contract / `client` / host 側 / `app-core` / `extension-worker`）の `gpui` / `gpui-pre` / `rfd` 依存
+- Host 側の crate から機能 crate（`feature`）への依存のうち `default-features = false` を書いていないもの
+- 機能 crate から `host-infra` への依存のうち `optional = true` を書いていないもの
+- `app-launcher` から契約 crate への依存で、`app_identity` 以外の module を参照するもの
 
 ## Why
 
-依存が逆向きになると、下の層が上の層の都合で壊れ、拡張や Host を単独でビルドできなくなる。
-Host 側の crate が機能 crate を既定 feature のまま引くと、client 側の実装と一緒に GPUI が
-Host のバイナリへ入る。逆に機能 crate が Host の実装（infrastructure）を既定 feature のまま
-引くと、client と wasm のビルドへ Host の実装が入る。どちらも層の許可だけでは表せないので、
-依存の書き方まで検査する。
+依存が逆向きになると、下の層が上の層の都合で壊れ、拡張や Host を単独でビルドできなくなる。Host 側の crate が機能 crate を既定 feature のまま引くと、client 側の実装と一緒に GPUI が Host のバイナリへ入る。逆に機能 crate が Host の実装を既定 feature のまま引くと、client と wasm のビルドへ Host の実装が入る。どちらも許可表だけでは表せないので、依存の書き方まで検査する。
 
 ## Bad
 
 ```toml
-# crates/sf-protocol/Cargo.toml
+# crates/sf-protocol/Cargo.toml（contract）
 [dependencies]
-ext-git-contract = { path = "../../external-extensions/git-contract" }
+sf-host-runtime = { path = "../sf-host-runtime" }
 ```
 
 ```toml
-# crates/sf-host/Cargo.toml
+# crates/sf-host/Cargo.toml（host-composition）
 [dependencies]
 sf-terminal = { path = "../sf-terminal" }
 ```
 
 ## How to fix
 
-- 依存を逆向きにせず、共有する契約を下の層（models / protocol）へ移して参照させる。
-- 新しい crate は `sf-lint-spec` に役割を登録する。
-- Host 側の crate から機能 crate を参照するときは `default-features = false, features = ["host"]`
-  で依存する。
-- 機能 crate が Host 側の実装を参照するときは `optional = true` にして、`host` feature
-  だけで有効にする（`host = ["dep:sf-host-platform"]` のように feature へ書く）。
+- 依存を逆向きにせず、共有する契約を下の層（contract）へ移して参照させる。出力の help に、その種別が依存できる種別を列挙する。
+- 種別を書き換えて通さない。違反は、1 つの crate に責務が 2 つ同居した印であることが多い。束ねる部分（worker や機能 crate をまとめて動かす処理）は組み立て側（`host-composition` など）へ置く。
+- 新しい crate に分けるのは、その部分に別の利用者がいるか、依存してよい範囲が違うときだけにする。
+- Host 側の crate から機能 crate を参照するときは `default-features = false, features = ["host"]` で依存する。
+- 機能 crate が Host 側の実装を参照するときは `optional = true` にして、`host` feature だけで有効にする。
 - 例外ファイルは持たない。依存方向そのものを直す。

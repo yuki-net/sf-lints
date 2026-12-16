@@ -4,7 +4,7 @@ use std::collections::BTreeMap;
 use std::fs;
 use std::path::Path;
 
-use crate::workspace::Dependency;
+use crate::workspace::{DeclaredKind, Dependency};
 
 /// ルート manifest の `[workspace].members`。
 pub fn workspace_members(root: &Path) -> Result<Vec<String>, String> {
@@ -54,6 +54,35 @@ pub fn workspace_defaults(root: &Path) -> Result<BTreeMap<String, String>, Strin
         }
     }
     Ok(defaults)
+}
+
+/// `[package.metadata.snowfairy] kind` の宣言と、その行。
+pub fn declared_kind(manifest: &toml::Value, text: &str) -> Option<DeclaredKind> {
+    let value = manifest
+        .get("package")?
+        .get("metadata")?
+        .get("snowfairy")?
+        .get("kind")?
+        .as_str()?
+        .to_string();
+    let header = text
+        .lines()
+        .position(|line| line.trim() == "[package.metadata.snowfairy]");
+    let line = header
+        .and_then(|start| {
+            text.lines()
+                .enumerate()
+                .skip(start + 1)
+                .find(|(_, line)| line.trim_start().starts_with("kind"))
+                .map(|(index, _)| index + 1)
+        })
+        .or_else(|| {
+            text.lines()
+                .position(|line| line.contains("snowfairy") && line.contains("kind"))
+                .map(|index| index + 1)
+        })
+        .unwrap_or(1);
+    Some(DeclaredKind { value, line })
 }
 
 /// `[dependencies]`・`[dev-dependencies]`・`[build-dependencies]`・
