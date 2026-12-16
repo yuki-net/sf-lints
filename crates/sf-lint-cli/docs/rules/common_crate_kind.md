@@ -7,7 +7,7 @@ workspace の member crate が、種別を宣言し、その宣言が妥当か�
 - `Cargo.toml` に `[package.metadata.snowfairy] kind = "..."` があること
 - `kind` が既知の種別であること（`sf-lint-spec` の `Kind::ALL`）
 - crate 名の接頭辞と種別が両立すること（`sf-host*` は host 側、`sf-app*` は app 側、`sf-extension*` は `extension-worker` か `contract`、接頭辞なしは `contract` / `client` / `feature` / `app-kit`）
-- 標準モジュールを強制する種別（今は `feature`）の `src/` 直下が、標準モジュール（`model` / `port` / `service` / `adapter` / `state` / `view` / `wiring`）と crate の入口だけであること
+- 標準モジュールを強制する種別（`contract` と `extension-worker` 以外。`Kind::enforces_module_shape`）の `src/` 直下が、標準モジュール（`model` / `port` / `service` / `adapter` / `state` / `view` / `wiring`）と crate の入口だけであること
 
 ## Why
 

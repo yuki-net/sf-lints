@@ -2,7 +2,7 @@
 
 ## What it does
 
-標準モジュールを強制する種別（今は `feature`）の crate で、`src/<module>/` の中から `crate::<別のモジュール>` を参照するとき、参照先が同じ順位以上の層になっていないかを検査する。
+標準モジュールを強制する種別（`contract` と `extension-worker` 以外。`Kind::enforces_module_shape`）の crate で、`src/<module>/` の中から `crate::<別のモジュール>` を参照するとき、参照先が同じ順位以上の層になっていないかを検査する。
 
 順位は `model`(0) < `port`(1) < `service`(2) < `adapter` = `state`(3) < `view`(4) < `wiring`(5)（`sf-lint-spec` の `STANDARD_MODULES`）。低い順位のモジュールだけを参照できる。同じ順位の別モジュール（`adapter` と `state`）も互いに参照できない。
 
