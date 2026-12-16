@@ -188,23 +188,9 @@ impl Kind {
         )
     }
 
-    /// 標準モジュールの形を強制する種別。適用する側は表を広げて増やす（例外リストは持たない）。
+    /// 標準モジュールの形を強制する種別。値と wire だけを持つ契約以外のすべて。
     pub const fn enforces_module_shape(self) -> bool {
-        matches!(
-            self,
-            Self::Feature
-                | Self::HostRuntime
-                | Self::HostInfra
-                | Self::HostTransport
-                | Self::HostComposition
-                | Self::Client
-                | Self::AppCore
-                | Self::AppKit
-                | Self::AppShell
-                | Self::AppWorkbench
-                | Self::AppLauncher
-                | Self::AppEntry
-        )
+        !matches!(self, Self::Contract)
     }
 }
 
