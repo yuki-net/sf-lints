@@ -169,7 +169,7 @@ fn headless_layers_cannot_depend_on_client_packages() {
     ] {
         let result = messages(&[(name, kind, &["gpui"])]);
         assert_eq!(result.len(), 1, "{name}");
-        assert!(result[0].contains("Client 固有依存"));
+        assert!(result[0].contains("描画しない"), "{result:?}");
     }
     assert!(messages(&[("sf-app-shell", "app-shell", &["gpui"])]).is_empty());
 }
@@ -283,5 +283,14 @@ fn launcher_may_reference_only_app_identity() {
         let result = check(source);
         assert_eq!(result.len(), 1, "{source}");
         assert!(result[0].contains("sf-protocol::app_identity だけを参照できる"));
+    }
+}
+
+#[test]
+fn feature_reaching_rendering_kinds_is_told_where_the_screen_goes() {
+    for (to, to_kind) in [("sf-ui-kit", "app-kit"), ("sf-app-shell", "app-shell")] {
+        let result = found(&[("sf-editor", "feature", &[to]), (to, to_kind, &[])], &[]);
+        assert_eq!(result.len(), 1, "{result:?}");
+        assert!(result[0].1.contains("app-workbench"), "{result:?}");
     }
 }

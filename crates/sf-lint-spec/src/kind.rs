@@ -175,6 +175,24 @@ impl Kind {
         )
     }
 
+    /// 描画しない種別が GPUI を使おうとしたときの移し先。help にそのまま出す。描画する種別は `None`。
+    pub const fn gpui_destination(self) -> Option<&'static str> {
+        if self.renders() {
+            return None;
+        }
+        Some(match self {
+            Self::Feature => {
+                "画面の Entity（Context の配線・入力やマウスの受け口）は app-workbench の `src/view/features/<機能>/` へ、描画の部品は app-kit へ移し、この crate には model / state / 宣言だけを残す"
+            }
+            Self::AppCore => {
+                "GPUI との橋渡しは app-shell の view へ移し、この crate には GPUI を使わない状態と処理だけを残す"
+            }
+            _ => {
+                "描画は app 側（画面は app-workbench、部品は app-kit）が受け持つ。この crate は contract の値だけを渡す"
+            }
+        })
+    }
+
     /// 同名の公開型を module 単位で検査する種別。複数の crate を module へ統合した crate は、
     /// 統合前の crate 境界と同じ安全網を module 境界で保つ。
     pub const fn scopes_type_names_by_module(self) -> bool {
@@ -387,6 +405,17 @@ mod tests {
         assert!(!Kind::Contract.renders());
         assert!(!Kind::AppCore.renders());
         assert!(!Kind::HostComposition.renders());
+    }
+
+    #[test]
+    fn every_non_rendering_kind_has_a_gpui_destination() {
+        for kind in Kind::ALL {
+            assert_eq!(
+                kind.gpui_destination().is_some(),
+                !kind.renders(),
+                "{kind:?}"
+            );
+        }
     }
 
     #[test]

@@ -17,7 +17,8 @@
 `app-kit` 種別の crate は全体を `view` として扱う。
 
 描画しない種別（`feature`・`app-core`・Host 側・`contract` など。`Kind::renders` が偽のもの）は、
-`view` を含むすべての標準モジュールで GPUI を禁止する。GPUI を使ってよいのは
+`view` や `lib.rs` を含む crate 内のすべての `.rs` で GPUI を禁止する。help には種別ごとの移し先
+（`Kind::gpui_destination`）を出す。GPUI を使ってよいのは
 `app-kit`・`app-shell`・`app-workbench`・`app-launcher`・`app-entry` だけ。
 
 ## Why
@@ -48,5 +49,8 @@ pub fn entries(path: &str) -> Vec<String> {
 - I/O は `adapter` に置き、`port`（trait）の実装にする。呼び出し側は `port` 越しに受け取る。
 - `view` は渡された値だけを描く。結果は props・イベントで受け取る。
 - GPUI を使う処理は `view` へ移し、`state` / `service` は GPUI 型を持たない形にする。
-- 描画しない種別では、画面の Entity を `app-workbench`（`src/view/features/<機能>/`）へ、
-  使い回す部品を `app-kit` へ移す。feature には state / service / 宣言だけを残す。
+- 描画しない種別では、help の移し先に従う。
+  - `feature`: 画面の Entity を `app-workbench`（`src/view/features/<機能>/`）へ、描画の部品を `app-kit` へ移し、
+    model / state / 宣言だけを残す。
+  - `app-core`: GPUI との橋渡しを `app-shell` の view へ移す。
+  - それ以外: 描画は app 側に任せ、contract の値だけを渡す。

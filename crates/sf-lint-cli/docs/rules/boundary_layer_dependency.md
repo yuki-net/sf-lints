@@ -6,7 +6,7 @@ workspace の member crate の依存（通常・開発・ビルド・target 別�
 
 - Client 共通層（`app-shell` / `app-core` / `app-kit` / `client`）の `windows` / `raw-window-handle` 依存
 - 画面を持たない層（contract / `client` / `feature` / host 側 / `app-core` / `extension-worker`）の `gpui` / `gpui-pre` / `rfd` 依存
-- `feature` から `app-kit` / `app-shell` への依存（許可表で禁止。画面は `app-workbench` が組み立てる）
+- `feature` から `app-kit` / `app-shell` への依存（許可表で禁止。help は画面の Entity を `app-workbench`、部品を `app-kit` へ移すよう案内する）
 - Host 側の crate から機能 crate（`feature`）への依存のうち `default-features = false` を書いていないもの
 - 機能 crate から `host-infra` への依存のうち `optional = true` を書いていないもの
 - `app-launcher` から契約 crate への依存で、`app_identity` 以外の module を参照するもの
