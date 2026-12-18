@@ -32,7 +32,7 @@ fn count(rule: &str, crate_name: &str, kind: &str, relative: &str, source: &str)
 const PURITY: &str = "boundary_module_purity";
 
 #[test]
-fn purity_targets_standard_module_directories_only() {
+fn purity_targets_standard_module_directories_and_files_only() {
     let io = "use std::fs::File;\n";
     for relative in [
         "model/a.rs",
@@ -41,6 +41,8 @@ fn purity_targets_standard_module_directories_only() {
         "state/a.rs",
         "view/a.rs",
         "tools/view/a.rs",
+        "state.rs",
+        "features/editor/model.rs",
     ] {
         assert_eq!(
             count(PURITY, "sf-editor", "feature", relative, io),
@@ -54,6 +56,8 @@ fn purity_targets_standard_module_directories_only() {
         "lib.rs",
         "tools/a.rs",
         "viewer/a.rs",
+        "states.rs",
+        "state_view.rs",
     ] {
         assert_eq!(
             count(PURITY, "sf-editor", "feature", relative, io),
@@ -122,6 +126,36 @@ fn purity_treats_the_whole_app_kit_as_view() {
 fn purity_ignores_paths_outside_crates() {
     let found = diagnostics(&[("tools/view/a.rs", "use std::fs::File;\n")]);
     assert!(hits(&found, PURITY).is_empty());
+}
+
+#[test]
+fn purity_names_the_innermost_module_and_suggests_renaming_overlapping_files() {
+    let (manifest_path, text) = manifest("sf-app-workbench", "app-workbench");
+    let found = diagnostics(&[
+        (manifest_path.as_str(), text.as_str()),
+        (
+            "crates/sf-app-workbench/src/adapter/connection/state.rs",
+            "use std::fs::File;\n",
+        ),
+        (
+            "crates/sf-app-workbench/src/view/tests/state.rs",
+            "use gpui::App;\n",
+        ),
+    ]);
+    let found = hits(&found, PURITY);
+    assert_eq!(found.len(), 2);
+    for diagnostic in found {
+        assert!(
+            diagnostic.message.starts_with("`state` が"),
+            "{}",
+            diagnostic.message
+        );
+        assert!(
+            diagnostic.hint.contains("役割で名付け直す"),
+            "{}",
+            diagnostic.hint
+        );
+    }
 }
 
 #[test]
