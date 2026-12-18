@@ -56,6 +56,7 @@ impl Rule for ModulePurity {
     fn check(&self, context: &CheckContext<'_>) -> Vec<Diagnostic> {
         let mut diagnostics = Vec::new();
         for file in context.workspace.files() {
+            let start = diagnostics.len();
             let path = file.relative();
             if !util::under(path, "crates") || !util::is_rust(path) {
                 continue;
@@ -93,33 +94,63 @@ impl Rule for ModulePurity {
                     destination,
                 ));
             }
+            // `tests/state.rs` や `adapter/x/state.rs` のように、ファイル名が標準モジュール名と重なっているだけの場合。
+            let renamed = !util::has_directory(path, module)
+                && (util::has_directory(path, "tests")
+                    || STANDARD_MODULES
+                        .iter()
+                        .any(|(other, _)| *other != module && util::has_directory(path, other)));
+            if renamed {
+                for diagnostic in &mut diagnostics[start..] {
+                    diagnostic.hint = format!(
+                        "`{module}.rs` は `{module}` モジュールとして検査される。中身が {module} でなければ役割で名付け直す（テストなら確かめる内容で、例: `{module}_restore.rs`）"
+                    );
+                }
+            }
         }
         diagnostics
     }
 }
 
-/// path が属する標準モジュールと、その禁止事項。app-kit 種別の crate は全体を `view` とみなす。
+/// path が属する標準モジュールと、その禁止事項。ディレクトリ（`state/`）とファイル（`state.rs`）の
+/// どちらの module も対象にする。app-kit 種別の crate は全体を `view` とみなす。
 fn purity_of(context: &CheckContext<'_>, path: &str) -> Option<(&'static str, Purity)> {
     let mut merged: Option<(&'static str, Purity)> = None;
     for (name, _) in STANDARD_MODULES {
-        if !util::has_directory(path, name) {
+        if !util::in_module(path, name) {
             continue;
         }
-        merge(&mut merged, name, module_purity(name)?);
+        merge(&mut merged, path, name, module_purity(name)?);
     }
     if context
         .workspace
         .crate_of(path)
         .is_some_and(|krate| krate.kind() == Some(Kind::AppKit))
     {
-        merge(&mut merged, "view", module_purity("view")?);
+        merge(&mut merged, path, "view", module_purity("view")?);
     }
     merged
 }
 
-fn merge(slot: &mut Option<(&'static str, Purity)>, name: &'static str, purity: Purity) {
+fn depth(path: &str, name: &str) -> Option<usize> {
+    path.split('/')
+        .collect::<Vec<_>>()
+        .iter()
+        .rposition(|part| *part == name || part.strip_suffix(".rs") == Some(name))
+}
+
+fn merge(
+    slot: &mut Option<(&'static str, Purity)>,
+    path: &str,
+    name: &'static str,
+    purity: Purity,
+) {
     match slot {
-        Some((_, current)) => {
+        Some((current_name, current)) => {
+            // path の中でいちばん内側のモジュール名で報告する（`adapter/x/state.rs` なら `state`）。
+            if depth(path, name) > depth(path, current_name) {
+                *current_name = name;
+            }
             current.gpui |= purity.gpui;
             current.io = purity.io.max(current.io);
         }

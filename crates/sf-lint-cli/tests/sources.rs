@@ -7,24 +7,45 @@ mod support;
 use support::{diagnostics, hits, manifest};
 
 #[test]
-fn external_path_modules_are_flagged_including_tools() {
-    let external = "#[path = \"../../../tools/devtools/mod.rs\"]\nmod devtools;\n";
+fn path_attributes_are_flagged_with_a_fix_for_each_shape() {
     let found = diagnostics(&[
-        ("crates/sf-app/src/ui/lib.rs", external),
-        ("tools/helper/src/lib.rs", external),
         (
-            "crates/sf-app/src/lib.rs",
-            "#[path = \"web_host/state.rs\"]\nmod web_host;\n",
+            "crates/sf-app/src/ui/lib.rs",
+            "#[path = \"../../../tools/devtools/mod.rs\"]\nmod devtools;\n",
         ),
+        (
+            "crates/sf-app/src/state/mod.rs",
+            "#[path = \"close.rs\"]\nmod close;\n#[path = \"web_host/state.rs\"]\nmod web_replica;\n",
+        ),
+        (
+            "crates/sf-app/tests/search.rs",
+            "#[path = \"search_cancel/mod.rs\"]\nmod search_cancel;\n",
+        ),
+        (
+            "crates/sf-app/src/state/tree.rs",
+            "#[path = \"close.rs\"]\nmod close;\n",
+        ),
+        ("crates/sf-app/src/state/plain.rs", "mod close;\n"),
+        ("crates/sf-app/src/state/close.rs", "mod recovery;\n"),
     ]);
-    let paths = hits(&found, "common_no_external_path_module")
+    let found = hits(&found, "common_no_path_attribute")
         .iter()
-        .map(|diagnostic| diagnostic.path.as_str())
+        .map(|diagnostic| (diagnostic.path.as_str(), diagnostic.hint.as_str()))
         .collect::<Vec<_>>();
-    assert_eq!(
-        paths,
-        ["crates/sf-app/src/ui/lib.rs", "tools/helper/src/lib.rs"]
+    assert_eq!(found.len(), 5, "{found:?}");
+    assert!(found[0].1.starts_with("#[path] を消す"), "{found:?}");
+    assert!(found[0].1.contains("`close/mod.rs` へ移して"), "{found:?}");
+    assert!(!found[4].1.contains("子 module"), "{found:?}");
+    assert!(
+        found[1].1.starts_with("ファイルを `mod web_replica;`"),
+        "{found:?}"
     );
+    assert!(
+        found[2].1.starts_with("ファイルを `mod close;`"),
+        "{found:?}"
+    );
+    assert!(found[3].1.contains("crate として接続する"), "{found:?}");
+    assert!(found[4].1.starts_with("#[path] を消す"), "{found:?}");
 }
 
 fn duplicates(files: &[(&str, &str)]) -> usize {

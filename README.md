@@ -40,11 +40,11 @@ crate の種別は各 crate の `Cargo.toml`（`[package.metadata.snowfairy] kin
 | [`common_max_file_lines`](crates/sf-lint-cli/docs/rules/common_max_file_lines.md) | 1 ファイル 350 行の上限 |
 | [`common_no_deep_super`](crates/sf-lint-cli/docs/rules/common_no_deep_super.md) | `super` を 2 段以上たどる path |
 | [`common_no_duplicate_type_name`](crates/sf-lint-cli/docs/rules/common_no_duplicate_type_name.md) | 複数の crate にある同名の公開型 |
-| [`common_no_external_path_module`](crates/sf-lint-cli/docs/rules/common_no_external_path_module.md) | `#[path]` で crate の外を読み込む参照 |
 | [`common_no_include_source`](crates/sf-lint-cli/docs/rules/common_no_include_source.md) | `include!` でソースを貼り込む分割（build.rs の生成物は対象外） |
 | [`common_crate_kind`](crates/sf-lint-cli/docs/rules/common_crate_kind.md) | crate の種別宣言と標準モジュールの形 |
 | [`common_no_mechanical_split`](crates/sf-lint-cli/docs/rules/common_no_mechanical_split.md) | `part1.rs` や `utils.rs` など責務を表さない名前 |
 | [`common_no_orphan_file_dir`](crates/sf-lint-cli/docs/rules/common_no_orphan_file_dir.md) | `foo.rs` と `foo/` の併置 |
+| [`common_no_path_attribute`](crates/sf-lint-cli/docs/rules/common_no_path_attribute.md) | `#[path]` による module の読み込み |
 | [`common_no_prohibited_comment`](crates/sf-lint-cli/docs/rules/common_no_prohibited_comment.md) | 追跡できないメモ・先送りの言い回し・コメントアウト |
 | [`feature_no_cross_use`](crates/sf-lint-cli/docs/rules/feature_no_cross_use.md) | 機能 crate 同士の直接参照 |
 | [`protocol_no_language_data`](crates/sf-lint-cli/docs/rules/protocol_no_language_data.md) | 共通型の crate の言語データ |
