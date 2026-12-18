@@ -74,15 +74,32 @@ fn purity_forbids_gpui_except_in_view() {
         "adapter/a.rs",
     ] {
         assert_eq!(
-            count(PURITY, "sf-editor", "feature", relative, gpui),
+            count(PURITY, "sf-app-shell", "app-shell", relative, gpui),
             1,
             "{relative}"
         );
     }
     for relative in ["view/a.rs", "wiring/a.rs", "lib.rs"] {
         assert_eq!(
-            count(PURITY, "sf-editor", "feature", relative, gpui),
+            count(PURITY, "sf-app-shell", "app-shell", relative, gpui),
             0,
+            "{relative}"
+        );
+    }
+}
+
+#[test]
+fn purity_forbids_gpui_in_every_module_of_non_rendering_kinds() {
+    let gpui = "use gpui::App;\n";
+    for relative in ["model/a.rs", "state/a.rs", "view/a.rs"] {
+        assert_eq!(
+            count(PURITY, "sf-editor", "feature", relative, gpui),
+            1,
+            "{relative}"
+        );
+        assert_eq!(
+            count(PURITY, "sf-app-core", "app-core", relative, gpui),
+            1,
             "{relative}"
         );
     }

@@ -132,6 +132,8 @@ fn reverse_directions_are_flagged_with_the_allowed_list() {
         ),
         ("sf-ui-kit", "app-kit", "sf-app-shell", "app-shell"),
         ("sf-mcp", "feature", "sf-host-runtime", "host-runtime"),
+        ("sf-editor", "feature", "sf-ui-kit", "app-kit"),
+        ("sf-editor", "feature", "sf-app-shell", "app-shell"),
     ];
     for (from, from_kind, to, to_kind) in cases {
         let result = found(&[(from, from_kind, &[to]), (to, to_kind, &[])], &[]);
@@ -160,7 +162,11 @@ fn undeclared_crates_are_left_to_the_kind_rule() {
 
 #[test]
 fn headless_layers_cannot_depend_on_client_packages() {
-    for (name, kind) in [("sf-host", "host-composition"), ("sf-protocol", "contract")] {
+    for (name, kind) in [
+        ("sf-host", "host-composition"),
+        ("sf-protocol", "contract"),
+        ("sf-editor", "feature"),
+    ] {
         let result = messages(&[(name, kind, &["gpui"])]);
         assert_eq!(result.len(), 1, "{name}");
         assert!(result[0].contains("Client 固有依存"));

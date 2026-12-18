@@ -6,7 +6,6 @@ use std::collections::BTreeSet;
 use std::sync::LazyLock;
 
 use regex::Regex;
-use sf_lint_spec::kind::Kind;
 
 use crate::rules::{CheckContext, Rule, lex, util};
 use crate::{Diagnostic, SourceFile};
@@ -14,7 +13,7 @@ use crate::{Diagnostic, SourceFile};
 pub const ID: &str = "ui_desktop_layout_contract";
 
 /// 検査するリポジトリ直下のディレクトリ。
-const SOURCES: &[&str] = &["apps", "crates", "tools", "external-extensions"];
+const SOURCES: &[&str] = &["crates", "tools"];
 
 const OLD_IDENTIFIERS: &[&str] = &[
     "DropZone",
@@ -71,9 +70,6 @@ static VIEWPORT: LazyLock<Regex> =
     LazyLock::new(|| pattern(r"\bviewport_size\s*\(|\buser_agent\b|navigator\.userAgent"));
 static FILE_DIALOG: LazyLock<Regex> = LazyLock::new(|| pattern(r"\bfile_dialog\s*\(\s*\)"));
 static SCROLL: LazyLock<Regex> = LazyLock::new(|| pattern(r"\.overflow_(y_)?scroll\s*\(\s*\)"));
-static PUBLIC_MODULE: LazyLock<Regex> = LazyLock::new(|| {
-    pattern(r"\bpub\s*(?:\([^)]*\))?\s+mod\s+(panel_layout|zone_policy|zone)\s*;")
-});
 
 pub struct DesktopLayoutContract;
 
@@ -95,12 +91,12 @@ impl Rule for DesktopLayoutContract {
                         .iter()
                         .any(|directory| util::under(file.relative(), directory))
             })
-            .flat_map(|file| check_file(context, file))
+            .flat_map(check_file)
             .collect()
     }
 }
 
-fn check_file(context: &CheckContext<'_>, file: &SourceFile) -> Vec<Diagnostic> {
+fn check_file(file: &SourceFile) -> Vec<Diagnostic> {
     let path = file.relative();
     let code = lex::code_only(file.text());
     let identifiers = IDENTIFIER
@@ -109,7 +105,7 @@ fn check_file(context: &CheckContext<'_>, file: &SourceFile) -> Vec<Diagnostic> 
         .collect::<BTreeSet<_>>();
     // 文字列リテラルの中身も見る検査はこちらを使う。
     let text = lex::without_comments(file.text());
-    let feature = is_feature(context, path);
+    let feature = is_feature(path);
     let rooted = format!("/{path}");
     let uses_internals = LAYOUT_INTERNALS
         .iter()
@@ -146,19 +142,13 @@ fn check_file(context: &CheckContext<'_>, file: &SourceFile) -> Vec<Diagnostic> 
     if rooted.contains("/shell/main/") && uses_internals {
         messages.push("描画・操作から Layout 内部表現へ依存".to_string());
     }
-    let persists_zone = ((rooted.contains("/shell/") || rooted.contains("/sf-workspace/"))
-        && !rooted.contains("/main/header/"))
-        || rooted.ends_with("/client_state/mod.rs");
+    let persists_zone = (rooted.contains("/sf-app-shell/") && !rooted.contains("/main/header/"))
+        || rooted.ends_with("/sf-app-core/src/state/mod.rs");
     if persists_zone {
         for name in OLD_ZONE_NAMES {
             if text.contains(&format!("\"{name}\"")) {
                 messages.push(format!("旧 Zone 保存識別子 {name}"));
             }
-        }
-    }
-    if path == "crates/sf-workspace/src/lib.rs" {
-        for found in PUBLIC_MODULE.captures_iter(&text) {
-            messages.push(format!("{} の公開は禁止", &found[1]));
         }
     }
     messages
@@ -176,21 +166,7 @@ fn check_file(context: &CheckContext<'_>, file: &SourceFile) -> Vec<Diagnostic> 
         .collect()
 }
 
-/// Feature 実装の path か。`external-extensions/*-ui` と機能 crate の view 層を含む。
-fn is_feature(context: &CheckContext<'_>, path: &str) -> bool {
-    if format!("/{path}").contains("/features/") {
-        return true;
-    }
-    let parts = path.split('/').collect::<Vec<_>>();
-    match parts.as_slice() {
-        ["external-extensions", name, ..] => name.ends_with("-ui"),
-        ["crates", _, "src", rest @ ..] => {
-            rest.contains(&"view")
-                && context
-                    .workspace
-                    .crate_of(path)
-                    .is_some_and(|krate| krate.kind() == Some(Kind::Feature))
-        }
-        _ => false,
-    }
+/// Feature の画面の path か。画面は app-workbench の `features/` が持つ。
+fn is_feature(path: &str) -> bool {
+    format!("/{path}").contains("/features/")
 }

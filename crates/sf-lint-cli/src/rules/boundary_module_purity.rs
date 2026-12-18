@@ -60,9 +60,16 @@ impl Rule for ModulePurity {
             if !util::under(path, "crates") || !util::is_rust(path) {
                 continue;
             }
-            let Some((module, purity)) = purity_of(context, path) else {
+            let Some((module, mut purity)) = purity_of(context, path) else {
                 continue;
             };
+            // 描画しない種別は view を含むすべての標準モジュールで GPUI を禁じる。
+            let renders = context
+                .workspace
+                .crate_of(path)
+                .and_then(|krate| krate.kind())
+                .is_none_or(Kind::renders);
+            purity.gpui |= !renders;
             let Some(syntax) = context.syntax(file) else {
                 continue;
             };
@@ -70,7 +77,7 @@ impl Rule for ModulePurity {
                 diagnostics.extend(io_diagnostics(file.relative(), syntax, module, purity.io));
             }
             if purity.gpui {
-                diagnostics.extend(gpui_diagnostics(file.relative(), syntax, module));
+                diagnostics.extend(gpui_diagnostics(file.relative(), syntax, module, renders));
             }
         }
         diagnostics
@@ -106,7 +113,12 @@ fn merge(slot: &mut Option<(&'static str, Purity)>, name: &'static str, purity: 
     }
 }
 
-fn gpui_diagnostics(path: &str, syntax: &syn::File, module: &str) -> Vec<Diagnostic> {
+fn gpui_diagnostics(
+    path: &str,
+    syntax: &syn::File,
+    module: &str,
+    renders: bool,
+) -> Vec<Diagnostic> {
     let mut matcher = util::Matcher::new(|parts: &[(String, proc_macro2::Span)]| {
         GPUI_ROOTS.contains(&parts[0].0.as_str())
     });
@@ -120,7 +132,11 @@ fn gpui_diagnostics(path: &str, syntax: &syn::File, module: &str) -> Vec<Diagnos
                 line,
                 column,
                 format!("`{module}` が GPUI の `{used}` に依存している"),
-                "GPUI を使う処理は view へ移す。この層は純粋な Rust にして単体テスト可能にし、GPUI 型は view 側で変換する",
+                if renders {
+                    "GPUI を使う処理は view へ移す。この層は純粋な Rust にして単体テスト可能にし、GPUI 型は view 側で変換する"
+                } else {
+                    "この crate 種別は描画しない。画面の Entity は app-workbench へ、部品は app-kit へ移し、ここには state / service だけを残す"
+                },
             )
         })
         .collect()

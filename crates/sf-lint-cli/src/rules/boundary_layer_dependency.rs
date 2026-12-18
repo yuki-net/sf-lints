@@ -96,7 +96,7 @@ fn external(krate: &CrateInfo, kind: Kind, line: usize, name: &str) -> Vec<Diagn
             line,
             1,
             message,
-            "その依存を使う層（app 側）へ処理を移し、この層は contract 経由で値だけを受け取る",
+            "その依存を使う層（app 側。feature の画面は app-workbench、部品は app-kit）へ処理を移し、この層は contract 経由で値だけを受け取る",
         )
     };
     if is_os_free(kind) && OS_DEPENDENCIES.contains(&name) {
@@ -162,12 +162,9 @@ const fn is_os_free(kind: Kind) -> bool {
     )
 }
 
+/// 画面を持たない層。描画する種別の表（`Kind::renders`）の裏側。
 const fn is_headless(kind: Kind) -> bool {
-    is_host(kind)
-        || matches!(
-            kind,
-            Kind::Contract | Kind::Client | Kind::AppCore | Kind::ExtensionWorker
-        )
+    !kind.renders()
 }
 
 /// 参照を限定した依存で、許可した module 以外を参照していないかを調べる。

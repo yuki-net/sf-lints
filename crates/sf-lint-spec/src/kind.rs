@@ -84,7 +84,7 @@ impl Kind {
         match self {
             Contract => &[Contract],
             Client => &[Client, Contract],
-            Feature => &[Feature, Contract, AppCore, AppKit, AppShell, HostInfra],
+            Feature => &[Feature, Contract, AppCore, HostInfra],
             HostRuntime => &[HostRuntime, Contract],
             HostInfra => &[HostInfra, HostRuntime, Contract],
             HostTransport => &[HostTransport, HostRuntime, Client, Contract],
@@ -167,15 +167,11 @@ impl Kind {
     }
 
     /// 画面を描画し得る種別。それ以外は GPUI への依存を禁じる。
+    /// feature は描画しない。画面の Entity は app-workbench、部品は app-kit が持つ。
     pub const fn renders(self) -> bool {
         matches!(
             self,
-            Self::Feature
-                | Self::AppKit
-                | Self::AppShell
-                | Self::AppWorkbench
-                | Self::AppLauncher
-                | Self::AppEntry
+            Self::AppKit | Self::AppShell | Self::AppWorkbench | Self::AppLauncher | Self::AppEntry
         )
     }
 
@@ -383,8 +379,10 @@ mod tests {
     }
 
     #[test]
-    fn renders_matches_the_app_side_and_features() {
-        assert!(Kind::Feature.renders());
+    fn renders_matches_the_app_side_only() {
+        assert!(!Kind::Feature.renders());
+        assert!(Kind::AppKit.renders());
+        assert!(Kind::AppWorkbench.renders());
         assert!(Kind::AppEntry.renders());
         assert!(!Kind::Contract.renders());
         assert!(!Kind::AppCore.renders());

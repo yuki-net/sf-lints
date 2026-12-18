@@ -14,7 +14,7 @@
 ## Bad
 
 ```rust
-// crates/sf-workspace/src/view/panel/dock.rs
+// crates/sf-app-shell/src/view/panel/dock.rs
 use super::super::super::state::LayoutState;
 use super::super::events::PanelEvent;
 ```
