@@ -26,6 +26,7 @@ fn path_attributes_are_flagged_with_a_fix_for_each_shape() {
             "#[path = \"close.rs\"]\nmod close;\n",
         ),
         ("crates/sf-app/src/state/plain.rs", "mod close;\n"),
+        ("crates/sf-app/src/state/close.rs", "mod recovery;\n"),
     ]);
     let found = hits(&found, "common_no_path_attribute")
         .iter()
@@ -33,6 +34,8 @@ fn path_attributes_are_flagged_with_a_fix_for_each_shape() {
         .collect::<Vec<_>>();
     assert_eq!(found.len(), 5, "{found:?}");
     assert!(found[0].1.starts_with("#[path] を消す"), "{found:?}");
+    assert!(found[0].1.contains("`close/mod.rs` へ移して"), "{found:?}");
+    assert!(!found[4].1.contains("子 module"), "{found:?}");
     assert!(
         found[1].1.starts_with("ファイルを `mod web_replica;`"),
         "{found:?}"

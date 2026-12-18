@@ -17,6 +17,14 @@ static PATH_ATTRIBUTE: LazyLock<Regex> =
 static MOD_NAME: LazyLock<Regex> =
     LazyLock::new(|| Regex::new(r"\bmod\s+([A-Za-z_][A-Za-z0-9_]*)").expect("固定の正規表現"));
 
+/// 別ファイルの子 module 宣言（`mod x;`）。`#[path]` で読まれたファイルは自分のディレクトリを持つため、
+/// `#[path]` を消すと子の置き場所が変わる。
+#[allow(clippy::expect_used, reason = "固定の正規表現はテストで検証する")]
+static CHILD_MODULE: LazyLock<Regex> = LazyLock::new(|| {
+    Regex::new(r"^\s*(?:pub(?:\([^)]*\))?\s+)?mod\s+[A-Za-z_][A-Za-z0-9_]*\s*;")
+        .expect("固定の正規表現")
+});
+
 pub struct NoPathAttribute;
 
 pub static RULE: NoPathAttribute = NoPathAttribute;
@@ -44,7 +52,23 @@ impl Rule for NoPathAttribute {
                     .take(4)
                     .find_map(|next| MOD_NAME.captures(next).and_then(|found| found.get(1)))
                     .map(|found| found.as_str());
-                let (message, hint) = describe(file.relative(), &value, module);
+                let target = format!(
+                    "{}/{value}",
+                    file.relative()
+                        .rsplit_once('/')
+                        .map_or("", |(parent, _)| parent)
+                );
+                let has_children = context.workspace.files().iter().any(|other| {
+                    other.relative() == target
+                        && other.text().lines().any(|next| CHILD_MODULE.is_match(next))
+                });
+                let (message, mut hint) = describe(file.relative(), &value, module);
+                if has_children && !value.ends_with("mod.rs") && !value.contains("..") {
+                    hint.push_str(&format!(
+                        "。`{value}` は子 module を持つので、`{}/mod.rs` へ移して子のファイルも同じディレクトリへ入れる",
+                        value.trim_end_matches(".rs")
+                    ));
+                }
                 diagnostics.push(Diagnostic::new(
                     ID,
                     file.relative(),
