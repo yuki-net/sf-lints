@@ -60,9 +60,24 @@ impl Rule for ModulePurity {
             if !util::under(path, "crates") || !util::is_rust(path) {
                 continue;
             }
-            let Some((module, purity)) = purity_of(context, path) else {
-                continue;
+            let kind = context
+                .workspace
+                .crate_of(path)
+                .and_then(|krate| krate.kind());
+            // 描画しない種別は、標準モジュールの外（`lib.rs` など）も含む crate 全体で GPUI を禁じる。
+            let destination = kind.and_then(Kind::gpui_destination);
+            let (module, mut purity) = match (purity_of(context, path), destination) {
+                (Some(found), _) => found,
+                (None, Some(_)) => (
+                    "crate 直下",
+                    Purity {
+                        gpui: true,
+                        io: IoLevel::Allowed,
+                    },
+                ),
+                (None, None) => continue,
             };
+            purity.gpui |= destination.is_some();
             let Some(syntax) = context.syntax(file) else {
                 continue;
             };
@@ -70,7 +85,13 @@ impl Rule for ModulePurity {
                 diagnostics.extend(io_diagnostics(file.relative(), syntax, module, purity.io));
             }
             if purity.gpui {
-                diagnostics.extend(gpui_diagnostics(file.relative(), syntax, module));
+                diagnostics.extend(gpui_diagnostics(
+                    file.relative(),
+                    syntax,
+                    module,
+                    kind,
+                    destination,
+                ));
             }
         }
         diagnostics
@@ -106,7 +127,13 @@ fn merge(slot: &mut Option<(&'static str, Purity)>, name: &'static str, purity: 
     }
 }
 
-fn gpui_diagnostics(path: &str, syntax: &syn::File, module: &str) -> Vec<Diagnostic> {
+fn gpui_diagnostics(
+    path: &str,
+    syntax: &syn::File,
+    module: &str,
+    kind: Option<Kind>,
+    destination: Option<&'static str>,
+) -> Vec<Diagnostic> {
     let mut matcher = util::Matcher::new(|parts: &[(String, proc_macro2::Span)]| {
         GPUI_ROOTS.contains(&parts[0].0.as_str())
     });
@@ -119,8 +146,16 @@ fn gpui_diagnostics(path: &str, syntax: &syn::File, module: &str) -> Vec<Diagnos
                 path,
                 line,
                 column,
-                format!("`{module}` が GPUI の `{used}` に依存している"),
-                "GPUI を使う処理は view へ移す。この層は純粋な Rust にして単体テスト可能にし、GPUI 型は view 側で変換する",
+                match (kind, destination) {
+                    (Some(kind), Some(_)) => format!(
+                        "`{}` 種別は描画しないので、`{module}` で GPUI の `{used}` を使えない",
+                        kind.name()
+                    ),
+                    _ => format!("`{module}` が GPUI の `{used}` に依存している"),
+                },
+                destination.unwrap_or(
+                    "GPUI を使う処理は view へ移す。この層は純粋な Rust にして単体テスト可能にし、GPUI 型は view 側で変換する",
+                ),
             )
         })
         .collect()

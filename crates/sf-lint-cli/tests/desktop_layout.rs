@@ -6,8 +6,8 @@ mod support;
 
 use support::{diagnostics, hits};
 
-const EDITOR_VIEW: &str = "crates/sf-editor/src/view/example.rs";
-const WORKSPACE: &str = "crates/sf-workspace/src/layout.rs";
+const EDITOR_VIEW: &str = "crates/sf-app-workbench/src/view/features/editor/example.rs";
+const WORKSPACE: &str = "crates/sf-app-shell/src/model/layout/mod.rs";
 
 /// `crates/<name>/...` の crate を、機能 crate だけ `feature` 種別で宣言した manifest にする。
 fn manifest_of(path: &str) -> Option<(String, String)> {
@@ -76,7 +76,7 @@ fn features_cannot_read_viewport_or_user_agent() {
         flags(EDITOR_VIEW, source, "viewport");
     }
     flags(
-        "crates/sf-terminal/src/view/mod.rs",
+        "crates/sf-app-workbench/src/view/features/terminal/mod.rs",
         "fn f(window: &Window) { window.viewport_size(); }\n",
         "viewport",
     );
@@ -141,13 +141,4 @@ fn panel_host_cannot_keep_its_zone() {
     let source = "struct PanelHost { position: ZonePosition }";
     flags(WORKSPACE, source, "二重保持");
     passes(WORKSPACE, &format!("// {source}"));
-}
-
-#[test]
-fn layout_modules_cannot_be_public() {
-    flags(
-        "crates/sf-workspace/src/lib.rs",
-        "pub(crate) mod zone_policy;\n",
-        "zone_policy",
-    );
 }

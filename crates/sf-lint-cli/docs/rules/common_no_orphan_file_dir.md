@@ -15,7 +15,7 @@ AI も人間も「次にどこへ足すか」を誤る。1 モジュール 1 表
 ## Bad
 
 ```text
-crates/sf-workspace/src/
+crates/sf-app-shell/src/
   state.rs        # モジュール宣言と一部の型
   state/          # 残りの型
     panel.rs

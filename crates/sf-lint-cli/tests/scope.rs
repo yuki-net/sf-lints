@@ -74,15 +74,38 @@ fn purity_forbids_gpui_except_in_view() {
         "adapter/a.rs",
     ] {
         assert_eq!(
-            count(PURITY, "sf-editor", "feature", relative, gpui),
+            count(PURITY, "sf-app-shell", "app-shell", relative, gpui),
             1,
             "{relative}"
         );
     }
     for relative in ["view/a.rs", "wiring/a.rs", "lib.rs"] {
         assert_eq!(
-            count(PURITY, "sf-editor", "feature", relative, gpui),
+            count(PURITY, "sf-app-shell", "app-shell", relative, gpui),
             0,
+            "{relative}"
+        );
+    }
+}
+
+#[test]
+fn purity_forbids_gpui_in_every_module_of_non_rendering_kinds() {
+    let gpui = "use gpui::App;\n";
+    for relative in [
+        "model/a.rs",
+        "state/a.rs",
+        "view/a.rs",
+        "lib.rs",
+        "tools/a.rs",
+    ] {
+        assert_eq!(
+            count(PURITY, "sf-editor", "feature", relative, gpui),
+            1,
+            "{relative}"
+        );
+        assert_eq!(
+            count(PURITY, "sf-app-core", "app-core", relative, gpui),
+            1,
             "{relative}"
         );
     }
@@ -186,4 +209,26 @@ fn purity_allows_net_value_types_but_not_sockets() {
         count(PURITY, "sf-editor", "feature", "model/a.rs", socket),
         1
     );
+}
+
+#[test]
+fn purity_help_names_the_destination_for_each_kind() {
+    let help = |name: &str, kind: &str| {
+        let (manifest_path, text) = manifest(name, kind);
+        let path = format!("crates/{name}/src/state/a.rs");
+        let found = diagnostics(&[
+            (manifest_path.as_str(), text.as_str()),
+            (path.as_str(), "use gpui::App;\n"),
+        ]);
+        let hits = hits(&found, PURITY);
+        assert_eq!(hits.len(), 1, "{kind}");
+        (hits[0].message.clone(), hits[0].hint.clone())
+    };
+    let (message, hint) = help("sf-editor", "feature");
+    assert!(message.contains("`feature` 種別は描画しない"), "{message}");
+    assert!(hint.contains("app-workbench"), "{hint}");
+    let (_, hint) = help("sf-app-core", "app-core");
+    assert!(hint.contains("app-shell"), "{hint}");
+    let (_, hint) = help("sf-app-shell", "app-shell");
+    assert!(hint.contains("view へ移す"), "{hint}");
 }
