@@ -18,8 +18,10 @@ mod common_no_prohibited_comment;
 mod feature_no_cross_use;
 mod lex;
 mod protocol_no_language_data;
+mod state_no_untyped_json;
 mod ui_desktop_layout_contract;
 mod util;
+mod web_no_explicit_any;
 
 use std::cell::RefCell;
 
@@ -79,7 +81,9 @@ static RULES: &[&dyn Rule] = &[
     &common_no_prohibited_comment::RULE,
     &feature_no_cross_use::RULE,
     &protocol_no_language_data::RULE,
+    &state_no_untyped_json::RULE,
     &ui_desktop_layout_contract::RULE,
+    &web_no_explicit_any::RULE,
 ];
 
 pub fn rules() -> &'static [&'static dyn Rule] {
@@ -102,7 +106,9 @@ pub fn rule_ids() -> &'static [&'static str] {
         common_no_prohibited_comment::ID,
         feature_no_cross_use::ID,
         protocol_no_language_data::ID,
+        state_no_untyped_json::ID,
         ui_desktop_layout_contract::ID,
+        web_no_explicit_any::ID,
     ]
 }
 

@@ -48,7 +48,9 @@ crate の種別は各 crate の `Cargo.toml`（`[package.metadata.snowfairy] kin
 | [`common_no_prohibited_comment`](crates/sf-lint-cli/docs/rules/common_no_prohibited_comment.md) | 追跡できないメモ・先送りの言い回し・コメントアウト |
 | [`feature_no_cross_use`](crates/sf-lint-cli/docs/rules/feature_no_cross_use.md) | 機能 crate 同士の直接参照 |
 | [`protocol_no_language_data`](crates/sf-lint-cli/docs/rules/protocol_no_language_data.md) | 共通型の crate の言語データ |
+| [`state_no_untyped_json`](crates/sf-lint-cli/docs/rules/state_no_untyped_json.md) | `state` で型の無い JSON（`serde_json::Value`）を扱う書き方 |
 | [`ui_desktop_layout_contract`](crates/sf-lint-cli/docs/rules/ui_desktop_layout_contract.md) | 廃止した Layout API と Feature からの内部依存 |
+| [`web_no_explicit_any`](crates/sf-lint-cli/docs/rules/web_no_explicit_any.md) | TypeScript で型を `any` と書く書き方 |
 | [`boundary_layer_dependency`](crates/sf-lint-cli/docs/rules/boundary_layer_dependency.md) | crate の種別ごとの依存方向 |
 | [`boundary_module_direction`](crates/sf-lint-cli/docs/rules/boundary_module_direction.md) | crate 内の標準モジュールの参照方向 |
 | [`boundary_module_purity`](crates/sf-lint-cli/docs/rules/boundary_module_purity.md) | 標準モジュールごとの GPUI・直接 I/O の禁止 |

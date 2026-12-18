@@ -36,14 +36,13 @@ jobs:
       - name: Test
         run: cargo test --locked
 
-  # 次に上げる版で snowfairy develop に出る違反の確認用。snowfairy は固定した版で lint を使うため、
-  # 違反が出ても snowfairy 側は壊れない。先に release し、snowfairy 側で版を上げる PR が違反を直す
-  # （その PR の CI で、新しいルールが違反を検出し、直した後に 0 件になることを確かめる）。
+  # 次に上げる版を snowfairy develop に当て、lint 自体が壊れない（構文解析の失敗などで止まらない）ことを確かめる。
+  # 違反（exit 1）は失敗にしない。先に release し、snowfairy 側で版を上げる PR が違反を直す。
+  # 違反の件数と一覧はログと job summary に残し、release 前に誤検出が無いかを見る。
   snowfairy-next-version:
     name: snowfairy develop (next-version check)
     runs-on: ubuntu-latest
     timeout-minutes: 15
-    continue-on-error: true
     steps:
       - uses: actions/checkout@v4
         with:
@@ -62,7 +61,29 @@ jobs:
       - uses: Swatinem/rust-cache@v2
 
       - name: Check snowfairy develop with this version
-        run: cargo run --locked -q -p sf-lint-cli -- --root snowfairy
+        shell: bash
+        run: |
+          set +e
+          cargo run --locked -q -p sf-lint-cli -- --root snowfairy 2>&1 | tee lint.log
+          status=${PIPESTATUS[0]}
+          set -e
+          count=$(grep -c ': error\[' lint.log || true)
+          {
+            echo "### snowfairy develop に当てた結果"
+            echo
+            echo "違反: ${count} 件（exit ${status}）"
+            if [ "$count" != 0 ]; then
+              echo
+              echo '| ルール | 件数 |'
+              echo '| --- | --- |'
+              grep -o 'error\[[^]]*\]' lint.log | sort | uniq -c \
+                | awk '{print "| `" substr($2, 7, length($2) - 7) "` | " $1 " |"}'
+            fi
+          } >> "$GITHUB_STEP_SUMMARY"
+          # 0: 違反なし、1: 違反あり（snowfairy 側の PR で直す）。それ以外は lint 自体の失敗。
+          if [ "$status" -gt 1 ]; then
+            exit "$status"
+          fi
 
   dylint:
     name: dylint (nightly)

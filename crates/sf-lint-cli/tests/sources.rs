@@ -141,3 +141,72 @@ fn include_of_sources_is_flagged_except_build_output() {
         ]
     );
 }
+
+#[test]
+fn untyped_json_is_flagged_only_in_state() {
+    let found = diagnostics(&[
+        (
+            "crates/sf-app/src/state/panels.rs",
+            "use serde_json::{Map, Value};\nfn read(value: serde_json::Value) {}\n",
+        ),
+        (
+            "crates/sf-app/src/state.rs",
+            "fn read(value: &serde_json::Value) {}\n",
+        ),
+        (
+            "crates/sf-app/src/adapter/wire.rs",
+            "fn parse(value: serde_json::Value) {}\n",
+        ),
+        (
+            "crates/sf-app/src/state/typed.rs",
+            "fn parse(text: &str) -> Result<Panel, serde_json::Error> { serde_json::from_str(text) }\n",
+        ),
+    ]);
+    let locations = hits(&found, "state_no_untyped_json")
+        .iter()
+        .map(|diagnostic| (diagnostic.path.as_str(), diagnostic.line))
+        .collect::<Vec<_>>();
+    assert_eq!(
+        locations,
+        [
+            ("crates/sf-app/src/state.rs", 1),
+            ("crates/sf-app/src/state/panels.rs", 1),
+            ("crates/sf-app/src/state/panels.rs", 2),
+        ]
+    );
+}
+
+#[test]
+fn explicit_any_is_flagged_in_typescript_sources() {
+    let found = diagnostics(&[
+        (
+            "web/src/main.ts",
+            "let a: any = 1;\nconst b = value as any;\nconst c: Array<any> = [];\nfunction d(x: string | any) {}\n",
+        ),
+        (
+            "web/src/clean.ts",
+            "// any comment: any\nconst text = 'value: any';\nconst list = items.some((item) => item.any);\nlet u: unknown = 1;\nconst t = `as any`;\n",
+        ),
+        (
+            "web/src/generated/wasm/snowfairy_ui.d.ts",
+            "export function f(x: any): any;\n",
+        ),
+        (
+            "web/scripts/prepare.mjs",
+            "const x = /** @type {any} */ (y);\n",
+        ),
+    ]);
+    let locations = hits(&found, "web_no_explicit_any")
+        .iter()
+        .map(|diagnostic| (diagnostic.path.as_str(), diagnostic.line))
+        .collect::<Vec<_>>();
+    assert_eq!(
+        locations,
+        [
+            ("web/src/main.ts", 1),
+            ("web/src/main.ts", 2),
+            ("web/src/main.ts", 3),
+            ("web/src/main.ts", 4),
+        ]
+    );
+}

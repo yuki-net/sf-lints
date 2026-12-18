@@ -20,6 +20,16 @@ pub fn has_directory(path: &str, name: &str) -> bool {
     path.split('/').any(|part| part == name)
 }
 
+/// path が module `name` に属するか。ディレクトリ `name/` の中か、ファイル `name.rs` 自身。
+pub fn in_module(path: &str, name: &str) -> bool {
+    has_directory(path, name)
+        || path
+            .rsplit('/')
+            .next()
+            .and_then(|file| file.strip_suffix(".rs"))
+            == Some(name)
+}
+
 /// span の開始位置を rustc と同じ 1 始まりの `(line, column)` にする。
 pub fn location(span: proc_macro2::Span) -> (usize, usize) {
     let start = span.start();
