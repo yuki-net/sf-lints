@@ -25,6 +25,8 @@ impl EditorView {
 
 ## How to fix
 
+- 責務ごとに module を分け、責務の名前を付ける。`include!` での貼り込み（`common_no_include_source`）や
+  `part1.rs` のような機械的な分割（`common_no_mechanical_split`）はしない。
 - `#[cfg(test)] mod tests` を出すときは、先に `foo.rs` を `foo/mod.rs` へ移してから
   `foo/tests.rs` を置き、`mod.rs` に `#[cfg(test)] mod tests;` を書く
   （`foo.rs` と `foo/` を並べると `common_no_orphan_file_dir` に違反する）。

@@ -11,6 +11,7 @@ mod common_max_file_lines;
 mod common_no_deep_super;
 mod common_no_duplicate_type_name;
 mod common_no_external_path_module;
+mod common_no_include_source;
 mod common_no_mechanical_split;
 mod common_no_orphan_file_dir;
 mod common_no_prohibited_comment;
@@ -72,6 +73,7 @@ static RULES: &[&dyn Rule] = &[
     &common_no_deep_super::RULE,
     &common_no_duplicate_type_name::RULE,
     &common_no_external_path_module::RULE,
+    &common_no_include_source::RULE,
     &common_no_mechanical_split::RULE,
     &common_no_orphan_file_dir::RULE,
     &common_no_prohibited_comment::RULE,
@@ -94,6 +96,7 @@ pub fn rule_ids() -> &'static [&'static str] {
         common_no_deep_super::ID,
         common_no_duplicate_type_name::ID,
         common_no_external_path_module::ID,
+        common_no_include_source::ID,
         common_no_mechanical_split::ID,
         common_no_orphan_file_dir::ID,
         common_no_prohibited_comment::ID,
