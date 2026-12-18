@@ -41,6 +41,7 @@ crate の種別は各 crate の `Cargo.toml`（`[package.metadata.snowfairy] kin
 | [`common_no_deep_super`](crates/sf-lint-cli/docs/rules/common_no_deep_super.md) | `super` を 2 段以上たどる path |
 | [`common_no_duplicate_type_name`](crates/sf-lint-cli/docs/rules/common_no_duplicate_type_name.md) | 複数の crate にある同名の公開型 |
 | [`common_no_external_path_module`](crates/sf-lint-cli/docs/rules/common_no_external_path_module.md) | `#[path]` で crate の外を読み込む参照 |
+| [`common_no_include_source`](crates/sf-lint-cli/docs/rules/common_no_include_source.md) | `include!` でソースを貼り込む分割（build.rs の生成物は対象外） |
 | [`common_crate_kind`](crates/sf-lint-cli/docs/rules/common_crate_kind.md) | crate の種別宣言と標準モジュールの形 |
 | [`common_no_mechanical_split`](crates/sf-lint-cli/docs/rules/common_no_mechanical_split.md) | `part1.rs` や `utils.rs` など責務を表さない名前 |
 | [`common_no_orphan_file_dir`](crates/sf-lint-cli/docs/rules/common_no_orphan_file_dir.md) | `foo.rs` と `foo/` の併置 |

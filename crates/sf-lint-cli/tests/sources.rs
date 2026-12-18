@@ -108,3 +108,36 @@ fn prohibited_comments_are_flagged_across_languages() {
         ]
     );
 }
+
+#[test]
+fn include_of_sources_is_flagged_except_build_output() {
+    let found = diagnostics(&[
+        (
+            "crates/sf-app/src/settings.rs",
+            "include!(\"settings/fields.rs\");\n",
+        ),
+        (
+            "crates/sf-app/src/nested.rs",
+            "mod inner {\n    std::include! { \"inner/body.rs\" }\n}\n",
+        ),
+        (
+            "crates/sf-app/src/generated.rs",
+            "include!(concat!(env!(\"OUT_DIR\"), \"/bindings.rs\"));\nmod split {\n    include!(\n        concat!(env!(\"OUT_DIR\"), \"/shaders.rs\")\n    );\n}\n",
+        ),
+        (
+            "crates/sf-app/src/assets.rs",
+            "// include!(\"old.rs\") は使わない\nconst TEXT: &str = include_str!(\"text.txt\");\nconst DOC: &str = \"include!(x)\";\n",
+        ),
+    ]);
+    let locations = hits(&found, "common_no_include_source")
+        .iter()
+        .map(|diagnostic| (diagnostic.path.as_str(), diagnostic.line))
+        .collect::<Vec<_>>();
+    assert_eq!(
+        locations,
+        [
+            ("crates/sf-app/src/nested.rs", 2),
+            ("crates/sf-app/src/settings.rs", 1),
+        ]
+    );
+}

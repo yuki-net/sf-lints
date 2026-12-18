@@ -36,9 +36,9 @@ jobs:
       - name: Test
         run: cargo test --locked
 
-  # 次に上げる版の検証用。snowfairy は固定した版で lint を使うため、この job が落ちても
-  # snowfairy 側はすぐには壊れない。違反は snowfairy 側の対応 PR で潰し、0 件になってから
-  # release する（release.yml の snowfairy-gate が止める）。
+  # 次に上げる版で snowfairy develop に出る違反の確認用。snowfairy は固定した版で lint を使うため、
+  # 違反が出ても snowfairy 側は壊れない。先に release し、snowfairy 側で版を上げる PR が違反を直す
+  # （その PR の CI で、新しいルールが違反を検出し、直した後に 0 件になることを確かめる）。
   snowfairy-next-version:
     name: snowfairy develop (next-version check)
     runs-on: ubuntu-latest

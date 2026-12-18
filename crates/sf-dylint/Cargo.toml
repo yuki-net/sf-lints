@@ -2,7 +2,7 @@
 # dylint は library 名と build された file 名（sf_dylint.dll）を突き合わせるため、
 # package 名はディレクトリ名と違って snake_case にする。
 name = "sf_dylint"
-version = "0.0.8"
+version = "0.0.9"
 edition = "2024"
 publish = false
 

@@ -54,36 +54,9 @@ jobs:
           path: dist/
           if-no-files-found: error
 
-  # 違反が残る版は出さない。snowfairy は固定した版で lint を使うので、この版を取り込む
-  # PR で違反を全部直せる状態（snowfairy develop が 0 件）になってから release する。
-  snowfairy-gate:
-    name: snowfairy develop must have 0 violations
-    if: github.event_name == 'push'
-    runs-on: ubuntu-latest
-    timeout-minutes: 20
-    steps:
-      - uses: actions/checkout@v4
-        with:
-          persist-credentials: false
-
-      - uses: actions/checkout@v4
-        with:
-          repository: yuki-net/snowfairy
-          ref: develop
-          path: snowfairy
-          persist-credentials: false
-
-      - name: Install stable toolchain
-        run: rustup toolchain install stable --profile minimal && rustup default stable
-
-      - uses: Swatinem/rust-cache@v2
-
-      - name: Check snowfairy develop with this version
-        run: cargo run --locked -q -p sf-lint-cli -- --root snowfairy
-
   publish:
     name: Publish release
-    needs: [build, snowfairy-gate]
+    needs: [build]
     if: github.event_name == 'push'
     runs-on: ubuntu-latest
     timeout-minutes: 10

@@ -32,7 +32,7 @@ impl Rule for MaxFileLines {
                         "ファイルが {LIMIT} 行を超えている（{} 行）",
                         file.line_count()
                     ),
-                    "test module・型ごとの impl・view の部品を別ファイルへ分ける",
+                    "責務ごとに module を分け、責務の名前を付ける（test module・型ごとの impl・view の部品など）。`include!` や `part1` のような機械的な分割はしない",
                 )
             })
             .collect()
